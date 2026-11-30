@@ -180,6 +180,7 @@ class ModeAgent:
         self.aux_head: Optional[Any] = None
         self.aux_opt: Optional[Any] = None
         self.aux_loss = float("nan")
+        self._rounds = 0
         model.set_logger(configure(None, []))
         self.lock = threading.RLock()  # guards the model + replay buffer between the playing loop and the learner thread
         self._wake = threading.Event()
@@ -221,16 +222,38 @@ class ModeAgent:
         self.cur_ret += float(reward)
         self.cur_len += 1
 
+    def _train_sac_step(self) -> None:
+        """Run one SAC gradient step; during early critic warmup on large buffers, keep actor/ent_coef frozen so random Q never wrecks BC weights."""
+        warm = (
+            getattr(self.model.replay_buffer, "buffer_size", 0) >= 1000
+            and int(getattr(self.model, "_n_updates", 0)) < 800
+        )
+        # SB3's SAC.train() calls _update_learning_rate() which overwrites param_group['lr'], so noop optimizer.step() during warmup.
+        noop = lambda *a, **k: None
+        restorers: list[tuple[Any, Any]] = []
+        if warm:
+            for opt in (getattr(self.model.actor, "optimizer", None), getattr(self.model, "ent_coef_optimizer", None)):
+                if opt is not None:
+                    restorers.append((opt, opt.step))
+                    opt.step = noop
+        try:
+            self.model.train(gradient_steps=1, batch_size=self.batch_size)
+        finally:
+            for opt, orig_step in restorers:
+                opt.step = orig_step
+
     def _train_round(self) -> None:
         """One learning round: gradient_steps SAC updates (one at a time, so the playing loop never waits long), then imitation + aux."""
+        self._rounds += 1
         for _ in range(self.gradient_steps):
             with self.lock:
-                self.model.train(gradient_steps=1, batch_size=self.batch_size)
-        for _ in range(self.train_freq):  # the sync loop did one imitation step per game step
+                self._train_sac_step()
+        for _ in range(max(1, self.train_freq // 2)):
             with self.lock:
                 self.behaviour_clone()
-        with self.lock:
-            self.aux_step()
+        if self._rounds % 2 == 0:
+            with self.lock:
+                self.aux_step(force=True)
 
     def _learner(self) -> None:
         while True:
@@ -253,7 +276,8 @@ class ModeAgent:
         )
         if not ModeAgent.ASYNC:
             if due:
-                self.model.train(gradient_steps=self.gradient_steps, batch_size=self.batch_size)
+                for _ in range(self.gradient_steps):
+                    self._train_sac_step()
             self.behaviour_clone()
             self.aux_step()
             return
@@ -288,18 +312,18 @@ class ModeAgent:
             print(f"[AUX] auxiliary head disabled ({exc})", flush=True)
             self.aux_weight = 0.0
 
-    def aux_step(self) -> None:
+    def aux_step(self, force: bool = False) -> None:
         if self.aux_weight <= 0.0 or self.aux_head is None or self.steps < self.learning_starts:
             return
         rb = self.model.replay_buffer
-        if rb.size() < self.batch_size or self.steps % (self.train_freq * 2) != 0:
+        if rb.size() < self.batch_size or (not force and self.steps % (self.train_freq * 2) != 0):
             return
         try:
             import torch as th
 
             from compute_brain.rl_features import random_shift
 
-            data = rb.sample(min(128, self.batch_size))
+            data = rb.sample(min(256, self.batch_size))
             fe = self.model.actor.features_extractor
             fe.train()
             img = data.observations["image"].float() / 255.0
@@ -313,6 +337,7 @@ class ModeAgent:
             loss = self.aux_weight * th.nn.functional.mse_loss(pred[ok], tgt[ok])
             self.aux_opt.zero_grad()
             loss.backward()
+            th.nn.utils.clip_grad_norm_(list(fe.image_net.parameters()) + list(self.aux_head.parameters()), 5.0)
             self.aux_opt.step()
             self.aux_loss = float(loss.detach().cpu())
         except Exception as exc:  # a bonus task never stops training
@@ -340,6 +365,7 @@ class ModeAgent:
             loss = self.bc_weight * th.nn.functional.mse_loss(pred, target)
             actor.optimizer.zero_grad()
             loss.backward()
+            th.nn.utils.clip_grad_norm_(actor.parameters(), 2.0)
             actor.optimizer.step()
             self.bc_loss = float(loss.detach().cpu())
         except Exception as exc:  # imitation is a bonus: never let it stop training
@@ -402,8 +428,12 @@ class ModeAgent:
             rb = self.model.replay_buffer
             if getattr(rb, "resumed", False) or rb.size() > 0:
                 return n  # the replay buffer continues from disk and already holds them: copying them in again filled it with duplicates (tele = 0)
+            seed_cap = rb.buffer_size // 3 if rb.buffer_size >= 1000 else rb.buffer_size
+            seeded = 0
             for chunk in self.demos.chunks(128):
                 for img, vec, nimg, nvec, act, rew, done, hist, nhist in chunk:
+                    if seeded >= seed_cap:
+                        break
                     self.human_pos.add(int(rb.pos))
                     extra = {"tele": np.zeros(self._tele_dim(), np.float32)} if self._tele_dim() else {}
                     if self._rwd_dim():
@@ -413,7 +443,10 @@ class ModeAgent:
                     rb.add(_batch({"image": img, "vec": vec, **extra, **h_o}), _batch({"image": nimg, "vec": nvec, **extra, **h_n}),
                            np.asarray(act, np.float32)[None], np.array([rew], np.float32), np.array([bool(done)]),
                            [{"TimeLimit.truncated": False}])
+                    seeded += 1
                 del chunk
+                if seeded >= seed_cap:
+                    break
             return n
         except Exception as exc:
             print(f"[WARN] could not load demonstrations for {self.mode}: {exc}", flush=True)
@@ -469,7 +502,8 @@ def _replay_kwargs(dict_obs: bool, replay_dir: Optional[Path]) -> dict[str, Any]
 def _new_sac(stub: _SpaceStubEnv, device: str, buffer_size: int, batch_size: int, shift_pad: int, learning_starts: int,
              replay_dir: Optional[Path] = None, vision: str = "cnn", frame_channels: int = 1) -> SAC:
     dict_obs = isinstance(stub.observation_space, spaces.Dict)
-    return SAC(
+    act_dim = int(np.prod(stub.action_space.shape))
+    model = SAC(
         policy=AsymmetricSACPolicy if dict_obs else "CnnPolicy",
         env=stub,
         learning_rate=3e-4,
@@ -477,7 +511,9 @@ def _new_sac(stub: _SpaceStubEnv, device: str, buffer_size: int, batch_size: int
         learning_starts=learning_starts,
         batch_size=batch_size,
         tau=0.005,
-        gamma=0.99,
+        gamma=0.98,
+        ent_coef="auto_0.2",
+        target_entropy=-0.5 * float(act_dim),
         optimize_memory_usage=not dict_obs,
         **_replay_kwargs(dict_obs, replay_dir),
         policy_kwargs={
@@ -488,6 +524,65 @@ def _new_sac(stub: _SpaceStubEnv, device: str, buffer_size: int, batch_size: int
         verbose=0,
         device=device,
     )
+    try:
+        import torch as th
+
+        with th.no_grad():
+            model.actor.log_std.bias.fill_(-0.7)  # start with ~0.5 exploration std instead of ~0.9 random saturation
+    except Exception:
+        pass
+    return model
+
+
+def load_sac_with_upgrade(
+    path: Path,
+    stub: Optional[_SpaceStubEnv] = None,
+    device: str = "cpu",
+    buffer_size: int = 64,
+    batch_size: int = 256,
+    shift_pad: int = 2,
+    learning_starts: int = 256,
+    replay_dir: Optional[Path] = None,
+    vision: str = "cnn",
+    frame_channels: int = 1,
+    freeze_cnn: bool = False,
+) -> tuple[SAC, bool]:
+    """Load an SB3 SAC checkpoint; if its layout/features changed, back it up and upgrade via CNN transfer."""
+    from stable_baselines3.common.save_util import load_from_zip_file
+
+    try:
+        if stub is not None:
+            model = SAC.load(
+                str(path), env=stub, device=device, buffer_size=buffer_size,
+                **_replay_kwargs(isinstance(stub.observation_space, spaces.Dict), replay_dir),
+            )
+        else:
+            model = SAC.load(str(path), device=device)
+        return model, False
+    except Exception as exc:  # noqa: BLE001
+        if not (isinstance(exc, (ValueError, RuntimeError)) and (
+            "do not match" in str(exc) or "state_dict" in str(exc) or "size mismatch" in str(exc)
+        )):
+            raise
+        reason = str(exc)[:90]
+    if stub is None:
+        data, _, _ = load_from_zip_file(str(path), device="cpu")
+        stub = _SpaceStubEnv(data["observation_space"], data["action_space"])
+        fe_kw = (data.get("policy_kwargs") or {}).get("features_extractor_kwargs", {})
+        vision = fe_kw.get("vision", vision)
+        frame_channels = int(fe_kw.get("frame_channels", frame_channels))
+        shift_pad = int(fe_kw.get("shift_pad", shift_pad))
+    stamp = time.strftime("%Y%m%d_%H%M%S")
+    backup = path.with_name(f"{path.stem}.old_{stamp}.zip")
+    shutil.move(str(path), str(backup))
+    print(
+        f"[TRAIN] {path.name} uses an older observation/action layout ({reason}...). "
+        f"Backed up to {backup.name}; creating a new agent with the old vision weights.",
+        flush=True,
+    )
+    model = _new_sac(stub, device, buffer_size, batch_size, shift_pad, learning_starts, replay_dir, vision, frame_channels)
+    transfer_cnn_weights(backup, model, freeze_cnn=freeze_cnn)
+    return model, True
 
 
 def build_agents(
@@ -520,13 +615,14 @@ def build_agents(
         if path.exists() and not fresh:
             print(f"[TRAIN] Resuming {mode} specialist from {path}", flush=True)
             try:
-                model = SAC.load(str(path), env=stub, device=device, buffer_size=buffer_size,
-                                 **_replay_kwargs(isinstance(stub.observation_space, spaces.Dict), _mmap_dir(save_dir, mode)))
+                model, upgraded = load_sac_with_upgrade(
+                    path, stub=stub, device=device, buffer_size=buffer_size, batch_size=batch_size,
+                    shift_pad=shift_pad, learning_starts=learning_starts,
+                    replay_dir=_mmap_dir(save_dir, mode), vision=vision, frame_channels=frame_channels,
+                    freeze_cnn=freeze_cnn,
+                )
             except Exception as exc:  # noqa: BLE001
-                if (isinstance(exc, (ValueError, RuntimeError)) and ("do not match" in str(exc) or "state_dict" in str(exc)
-                                                                     or "size mismatch" in str(exc))):
-                    pass  # older observation/action/network layout: handled below
-                elif isinstance(exc, (RuntimeError, EOFError, KeyError, OSError, ValueError)) or type(exc).__name__ == "BadZipFile":
+                if isinstance(exc, (RuntimeError, EOFError, KeyError, OSError, ValueError)) or type(exc).__name__ == "BadZipFile":
                     # The file is unreadable (a save was cut off by a crash). Keep it aside, start a fresh agent and
                     # borrow the vision CNN from the best readable checkpoint instead of crashing in a loop.
                     stamp = time.strftime("%Y%m%d_%H%M%S")
@@ -544,23 +640,11 @@ def build_agents(
                         transfer_cnn_weights(donor, model, freeze_cnn=freeze_cnn)
                     agents[mode] = ModeAgent(mode, model, learning_starts, train_freq, gradient_steps, batch_size)
                     continue
-                else:
-                    raise
-                # Saved with an older observation/action layout: keep it as a backup, start a new agent
-                # and carry over its vision CNN (the part that took the longest to train).
-                stamp = time.strftime("%Y%m%d_%H%M%S")
-                backup = path.with_name(f"{path.stem}.old_{stamp}.zip")
-                shutil.move(str(path), str(backup))
+                raise
+            if upgraded:
                 rp_old = _replay_path(save_dir, mode)
                 if rp_old.exists():
-                    shutil.move(str(rp_old), str(rp_old.with_name(f"{rp_old.stem}.old_{stamp}.pkl")))
-                print(
-                    f"[TRAIN] {mode} checkpoint uses an older observation/action layout ({str(exc)[:90]}...). "
-                    f"Backed up to {backup.name}; creating a new {mode} agent with the old vision weights.",
-                    flush=True,
-                )
-                model = _new_sac(stub, device, buffer_size, batch_size, shift_pad, learning_starts, _mmap_dir(save_dir, mode), vision, frame_channels)
-                transfer_cnn_weights(backup, model, freeze_cnn=freeze_cnn)
+                    shutil.move(str(rp_old), str(rp_old.with_name(f"{rp_old.stem}.old_{time.strftime('%Y%m%d_%H%M%S')}.pkl")))
                 agents[mode] = ModeAgent(mode, model, learning_starts, train_freq, gradient_steps, batch_size)
                 continue
             rp = _replay_path(save_dir, mode)
@@ -787,7 +871,7 @@ def train_multi(
             only = tuple(getattr(env, "focus_modes", ()) or ())  # focus (--focus / F10): the other agents still act when needed but keep their weights
             learn = (not only) or mode in only or _recovering(env)
             if learn and (not is_human or human_ok):  # noise (death, cut-scenes, respawns, wrong activity) is never learned from
-                ag.store(obs, next_obs, action, float(reward), done, timeout=bool(trunc and not term and not switched),
+                ag.store(obs, next_obs, action, float(reward), done, timeout=bool((trunc or switched) and not term),
                          human=is_human)
             if learn:
                 ag.maybe_train()

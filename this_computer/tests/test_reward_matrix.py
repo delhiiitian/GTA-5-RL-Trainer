@@ -546,3 +546,53 @@ def test_circling_is_detected_and_straight_driving_is_not() -> None:
     line = [(i * 6.0, 0.0) for i in range(60)]
     assert any(run(circle))
     assert not any(run(line))
+
+
+def test_rogue_agent_rewards_police_stars_fighting_cops_and_gives_points(tmp_path: Path) -> None:
+    from compute_brain.scoreboard import ScoreBoard
+
+    m = RewardMatrix(None)
+
+    # Holding existing wanted stars (stationary) or randomly swinging in the air must NOT give free passive points
+    idle_wanted = {**FOOT, "speed": 0.0, "ped_speed": 0.0, "wanted_level": 3, "swings": 0, "hit_events": 0, "veh_hit_events": 0}
+    m.reset()
+    m.evaluate(idle_wanted, "rogue_agent", 1.0)
+    r_hold, p_hold = m.evaluate(idle_wanted, "rogue_agent", 1.0)
+    assert "wanted_stars" not in p_hold and "wanted_time" not in p_hold and "stars_gained" not in p_hold and r_hold <= 0.0
+    r_swing, p_swing = m.evaluate({**idle_wanted, "swings": 1}, "rogue_agent", 1.0)
+    assert p_swing["swings_missed"] < 0.0 and r_swing < 0.0
+
+    # Gaining a NEW star (0 -> 1 -> 2) pays strongly!
+    m.reset()
+    m.evaluate({**FOOT, "wanted_level": 0}, "rogue_agent", 1.0)
+    r_up1, p_up1 = m.evaluate({**FOOT, "wanted_level": 1}, "rogue_agent", 1.0)
+    r_up2, p_up2 = m.evaluate({**FOOT, "wanted_level": 2}, "rogue_agent", 1.0)
+    assert p_up1["stars_gained"] > 1.0 and p_up2["stars_gained"] > 1.0 and r_up1 > 1.0 and r_up2 > 1.0
+
+    m.reset()
+    base = {**FOOT, "wanted_level": 2, "cops_hit": 0, "cops_killed": 0, "hit_events": 0, "kills": 0, "damage_dealt": 0.0}
+    m.evaluate(base, "rogue_agent", 1.0)
+    r_hit, p_hit = m.evaluate({**base, "cops_hit": 1, "hit_events": 1, "damage_dealt": 40.0}, "rogue_agent", 1.0)
+    r_kill, p_kill = m.evaluate({**base, "cops_hit": 1, "cops_killed": 1, "hit_events": 1, "kills": 1, "damage_dealt": 100.0}, "rogue_agent", 1.0)
+    assert p_hit["cops_hit"] > 0.0 and p_kill["cops_killed"] > 0.0
+    assert r_kill > r_hit > 0.0
+
+    sb = ScoreBoard()
+    sb.on_step(r_hit, {"task": "rogue agent", "in_vehicle": False, "cops_killed": 0, "kills": 0, "hit_events": 1, "damage_dealt": 40.0}, 1.0)
+    sb.on_step(r_kill, {"task": "rogue agent", "in_vehicle": False, "cops_killed": 1, "kills": 1, "hit_events": 2, "damage_dealt": 100.0}, 1.0)
+    assert sb.total_points == pytest.approx(r_hit + r_kill) and sb.total_points > 3.0 and sb.cops_killed == 1
+
+    # Existing CSVs missing rogue_agent get the column added cleanly on load
+    import csv
+
+    csv_path = tmp_path / "rm.csv"
+    RewardMatrix(csv_path)
+    with csv_path.open("r", encoding="utf-8", newline="") as fp:
+        rows = list(csv.reader(fp))
+    assert "rogue_agent" in rows[0]
+    idx = rows[0].index("rogue_agent")
+    with csv_path.open("w", encoding="utf-8", newline="") as fp:
+        csv.writer(fp).writerows(r[:idx] + r[idx + 1:] for r in rows)
+    reloaded = RewardMatrix(csv_path)
+    assert "rogue_agent" in reloaded.columns and reloaded.weights_for("rogue_agent")["stars_gained"] > 0
+

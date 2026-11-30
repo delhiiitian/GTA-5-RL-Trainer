@@ -58,7 +58,7 @@ class Activity:
 DEFAULT_PROFILES = {
     "mix (agent decides)": "mix", "drive calm": "drive_calm", "drive rogue": "drive_rogue", "run and explore": "run_explore",
     "shoot practice": "shoot_practice", "fight bare hands": "fight_bare_hands", "jump and survive": "jump_survive",
-    "evade police": "evade_police", "find a vehicle": "find_a_vehicle",
+    "evade police": "evade_police", "find a vehicle": "find_a_vehicle", "rogue agent": "rogue_agent",
 }
 
 
@@ -72,6 +72,7 @@ DEFAULT_ACTIVITIES: tuple[Activity, ...] = (
     Activity(6, "jump and survive", "free", "calm", "foot", 3.0, False, "vault obstacles, do not die"),
     Activity(7, "evade police", "evade", "balanced", "any", 2.0, False, "lose the police stars"),
     Activity(8, "find a vehicle", "free", "calm", "foot", 4.0, False, "on foot after a wreck / respawn: get into a new car"),
+    Activity(9, "rogue agent", "free", "rogue", "any", 1.5, False, "escalate police stars and fight police with guns for points (foot or car; trains shoot)", agent="shoot"),
 )
 
 
@@ -96,6 +97,9 @@ class ActivityRegistry:
                 if 0 <= a.id < ACTIVITY_SLOTS:
                     items[a.id] = a
             if items:
+                for d in DEFAULT_ACTIVITIES:
+                    if d.id not in items and not any(x.name.lower() == d.name.lower() for x in items.values()):
+                        items[d.id] = Activity(**asdict(d)).clean()
                 self.items = items
                 self.version = int(data.get("version", 1))
                 try:

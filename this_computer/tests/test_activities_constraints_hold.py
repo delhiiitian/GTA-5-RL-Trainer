@@ -33,15 +33,15 @@ def test_registry_defaults_new_activity_takes_a_free_slot_and_syncs(tmp_path: Pa
     game = ActivityRegistry(tmp_path / "activities.json")
     assert game.get(0).name.startswith("mix") and game.get(1).requires == "vehicle"
     a = game.add("boat racing", requires="vehicle")
-    assert a.id == 9 and a.imitation_only and game.version == 2
-    assert game.add("boat racing").id == 9  # same name -> same slot, no duplicate
+    assert a.id == 10 and a.imitation_only and game.version == 2
+    assert game.add("boat racing").id == 10  # same name -> same slot, no duplicate
     # the trainer adopts the Game PC's list (and keeps its own cached copy)
     trainer = ActivityRegistry(tmp_path / "trainer" / "activities.json") if (tmp_path / "trainer").mkdir() is None else None
     assert trainer.update_from_payload(game.to_payload()) is True
-    assert trainer.get(9).name == "boat racing"
+    assert trainer.get(10).name == "boat racing"
     assert trainer.update_from_payload(game.to_payload()) is False  # nothing new
-    assert ActivityRegistry(tmp_path / "trainer" / "activities.json").get(9).name == "boat racing"  # survives a restart
-    assert len(one_hot(9)) == ACTIVITY_SLOTS and one_hot(9)[9] == 1.0
+    assert ActivityRegistry(tmp_path / "trainer" / "activities.json").get(10).name == "boat racing"  # survives a restart
+    assert len(one_hot(10)) == ACTIVITY_SLOTS and one_hot(10)[10] == 1.0
 
 
 def test_off_activity_steps_are_detected() -> None:
@@ -495,3 +495,102 @@ def test_find_a_vehicle_assist_only_in_that_activity_and_within_reach() -> None:
     assert RLBridgeServer._vehicle_approach(stub, pkt(nearest_veh_speed=12.0)) == (-30.0, 20.0)  # a moving vehicle is chased too
     assert RLBridgeServer._vehicle_approach(stub, pkt(nearest_veh_dist=90.0)) is None        # too far
     assert RLBridgeServer._vehicle_approach(SimpleNamespace(_act_name=lambda: "mix"), pkt()) is None
+
+
+def test_rogue_agent_in_f11_f10_constraints_cop_engage_and_routing(tmp_path: Path) -> None:
+    import json
+    import sys
+    from types import SimpleNamespace
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "game_computer"))
+    from compute_brain.multi_policy import pick_agent
+    from game_connector.activity_menu import NUM_ADD, VK_F10
+    from game_connector.rl_server import RLBridgeServer
+    from shared.constraints import ConstraintSet
+    from shared.focus import resolve as resolve_focus
+
+    # Slot 9 default & backfill on an old activities.json (routes to shoot so guns train shooting mode)
+    reg = ActivityRegistry(tmp_path / "a.json")
+    ra = reg.get(9)
+    assert ra is not None and ra.name == "rogue agent" and ra.agent == "shoot" and ra.requires == "any" and ra.objective == "rogue"
+    legacy_path = tmp_path / "legacy_a.json"
+    legacy_path.write_text(json.dumps({"version": 1, "activities": [{"id": 0, "name": "mix (agent decides)"}]}), encoding="utf-8")
+    assert ActivityRegistry(legacy_path).get(9).name == "rogue agent"
+
+    # F11 page 2 Num1 picks rogue agent, and F10 Num7 picks rogue_agent focus
+    menu = ActivityMenu(reg, overlay=None, choose_window_sec=5.0)
+    down: set[int] = set()
+    kd = lambda vk: vk in down  # noqa: E731
+
+    def press(vk: int) -> None:
+        down.add(vk)
+        menu.poll(kd)
+        down.discard(vk)
+        menu.poll(kd)
+
+    menu.open()
+    press(NUM_ADD)
+    assert "rogue agent" in menu.render()
+    press(NUMPAD["num1"])
+    assert menu.current.name == "rogue agent"
+
+    menu.select(0)
+    press(VK_F10)
+    assert "rogue agent" in menu.render()
+    press(NUMPAD["num7"])
+    assert menu.focus == "rogue_agent" and menu.current.name == "rogue agent"
+    assert resolve_focus("rogue_agent") == ("rogue agent", ("shoot", "driving"))
+    assert resolve_focus("rogue agent") == ("rogue agent", ("shoot", "driving"))
+
+    # Constraints allow shooting police in rogue agent (including upgraded rules)
+    cop = {"nearest_cop_dist": 12.0, "x_under_attack": False}
+    cs = ConstraintSet()
+    assert cs.blocks_fire(cop, "rogue agent") is None
+    cs_upgraded = ConstraintSet()
+    cs_upgraded.adopt({"rules": [{"name": "never shoot police", "kind": "block_fire", "when": {"nearest_cop_dist": ["between", 0.0, 40.0]},
+                                 "scope": ["*"], "except_scope": ["drive rogue"], "unless": {"x_under_attack": ["is", True]}}]})
+    assert cs_upgraded.blocks_fire(cop, "rogue agent") is None
+
+    # Agent routing trains shooting mode on foot and driving mode in vehicle
+    env_stub = SimpleNamespace(registry=reg, _activity_id=9)
+    assert pick_agent(env_stub, {"in_vehicle": False}) == "shoot"
+    assert pick_agent(env_stub, {"in_vehicle": True}) == "driving"
+
+    # Cop engage turns toward nearby cops on foot even at 0 stars in rogue agent
+    srv = SimpleNamespace(_act_name=lambda: "rogue agent", _under_attack=lambda _p: False)
+    pkt0 = SimpleNamespace(in_vehicle=False, is_dead=False, to_raw=lambda: {"nearest_cop_dist": 15.0, "wanted_level": 0, "nearest_cop_angle": 42.0})
+    assert RLBridgeServer._cop_engage(srv, pkt0) == 42.0
+
+
+def test_close_melee_only_when_bare_hands_or_pulled_out_of_vehicle() -> None:
+    import time
+    from shared.rl_protocol import unpack_observation
+
+    srv, act, feed, _sent, tel, udp = _server_with_fakes()
+    equipped: list[str] = []
+    act.weapon_keys = {"pistol": 1}
+    act.equip = lambda slot: equipped.append(slot)
+    try:
+        srv.menu = ActivityMenu(srv.activities, overlay=None)
+        srv.menu.select(9)  # rogue agent
+        foot_unarmed = {"in_vehicle": False, "player_health": 150.0, "nearest_veh_dist": -1.0, "pos_x": 0.0, "pos_y": 0.0,
+                        "nearest_cop_dist": -1.0, "nearest_ped_dist": 1.8, "attackers": 2, "weapon_hash": 2725352035}
+        feed(foot_unarmed)
+        srv._last_equip_at = 0.0
+        obs = unpack_observation(srv._process_request(pack_action(RLAction(throttle_brake=0.2, fire=1.0))))
+        # Even with attackers at 1.8m, NOT pulled out -> equips gun and does NOT randomly punch thin air
+        assert equipped == ["pistol"]
+        assert obs.info["raw"]["swings"] == 0
+
+        # Pulled out of a vehicle with someone right at 1.8m -> equips unarmed and punches back
+        equipped.clear()
+        srv._veh_seen_at = time.monotonic() - 1.0
+        srv._last_exit_at = 0.0
+        srv._last_equip_at = 0.0
+        feed({**foot_unarmed, "weapon_hash": 324215364})  # currently holding a gun
+        unpack_observation(srv._process_request(pack_action(RLAction(throttle_brake=0.0, fire=1.0))))
+        assert equipped == ["unarmed"]
+    finally:
+        udp.close()
+        tel.close()
+

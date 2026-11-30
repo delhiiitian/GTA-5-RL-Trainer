@@ -60,7 +60,7 @@ REWARD_GROUPS: dict[str, tuple[str, ...]] = {
     "gun_misses": ("shots_missed", "shots_no_target", "shots_fired", "is_shooting", "is_reloading", "gun_drawn", "is_free_aiming", "is_armed", "has_gun", "aim_target_close"),
     "melee": ("swings", "swings_missed", "swings_on_target"),
     "health_death": ("health_level", "health_loss", "armor_level", "armor_loss", "on_fire", "ragdoll", "dead", "busted", "threat", "attackers", "in_water", "is_swimming", "swim_time"),
-    "police": ("wanted_stars", "wanted_time", "stars_flashing", "cops_hit", "cops_killed", "cops_nearby", "cop_close", "cop_far_from_search", "police_vehs_nearby", "escaped_police", "in_police_vehicle"),
+    "police": ("wanted_stars", "stars_gained", "wanted_time", "stars_flashing", "cops_hit", "cops_killed", "cops_nearby", "cop_close", "cop_far_from_search", "police_vehs_nearby", "escaped_police", "in_police_vehicle"),
 }
 GROUP_NAMES: tuple[str, ...] = tuple(REWARD_GROUPS) + ("other",)
 REWARD_VEC_DIM = 2 * len(GROUP_NAMES)
@@ -207,6 +207,7 @@ ROWS: tuple[Row, ...] = (
     R("vehs_nearby", "vehs_nearby", "any", "level", "lin", 10, 2.0, "vehicles around"),
     # ------------------------------------------------------------------ police
     R("wanted_stars", "wanted_level", "any", "level", "lin", 5, 1.0, "police stars / 5: more stars = more of it, every second"),
+    R("stars_gained", "wanted_level", "any", "up", "lin", 1, 5.0, "every new police star gained (only when wanted_level rises, never passive)"),
     R("wanted_time", "wanted", "any", "duration", "lin", 60, 3.0, "how long the police have been after you: grows (1 min = 1.0)"),
     R("stars_flashing", "stars_flashing", "any", "flag", desc="stars flash: the police lost you (hiding phase)"),
     R("cops_hit", "cops_hit", "any", "up", "lin", 1, 5.0, "police officers hurt"),
@@ -345,12 +346,22 @@ DEFAULT_COLUMNS: dict[str, dict[str, float]] = {
         "shots_no_target": -0.3,
         "nearest_veh_close": 0.15, "swings_missed": -0.5, "shots_missed": -0.3, "enter_vehicle": 2.0, "ped_speed": 0.15, "idle_time": -0.2, "foot_time": -0.05, "stall_time": -0.1,
     },
+    # ROGUE AGENT (foot or car): gaining new stars & fighting police with guns pay big points (no passive star points, no random swinging)
+    "rogue_agent": {
+        "wanted_stars": 0.0, "stars_gained": 1.5, "wanted_time": 0.0, "stars_flashing": -0.1,
+        "cops_hit": 1.5, "cops_killed": 3.0,
+        "hit_events": 0.6, "peds_hit": 0.3, "kills": 1.5, "damage_dealt": 0.5, "headshot_hits": 0.8, "headshot_kills": 1.2,
+        "veh_hit_events": 0.5, "veh_damage_dealt": 0.4, "is_free_aiming": 0.03, "gun_drawn": 0.03, "swings_on_target": 0.3,
+        "shots_missed": -0.25, "shots_no_target": -0.3, "swings_missed": -0.5,
+        "speed_kmh": 0.25, "ped_speed": 0.05, "in_police_vehicle": 0.2, "stuck_time": -0.15, "idle_time": -0.1, "camp_time": 0.0,
+        "crash": -0.15, "vehicle_damage": -0.3, "dry_time": -0.05,
+    },
 }
 # the activities of activities.json that exist by default and the profile (column) each one uses
 DEFAULT_PROFILES = {
     "mix (agent decides)": "mix", "drive calm": "drive_calm", "drive rogue": "drive_rogue", "run and explore": "run_explore",
     "shoot practice": "shoot_practice", "fight bare hands": "fight_bare_hands", "jump and survive": "jump_survive",
-    "evade police": "evade_police", "find a vehicle": "find_a_vehicle",
+    "evade police": "evade_police", "find a vehicle": "find_a_vehicle", "rogue agent": "rogue_agent",
 }
 
 
@@ -467,11 +478,12 @@ class RewardMatrix:
                 for c, w in DEFAULT_COLUMNS.items():
                     if r.key in w:
                         cols.setdefault(c, {})[r.key] = float(w[r.key])
+            missing_cols = [c for c in DEFAULT_COLUMNS if c not in col_names]
             for c in DEFAULT_COLUMNS:
                 cols.setdefault(c, dict(DEFAULT_COLUMNS[c]) if c not in col_names else {})
             self.rows, self.columns = rows, cols
             self._mtime = self.path.stat().st_mtime
-            if added:
+            if added or missing_cols:
                 self.save()
             return True
         except Exception:

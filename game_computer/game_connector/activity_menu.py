@@ -246,12 +246,12 @@ class ActivityMenu:
         self.refresh()
 
     def _poll_focus(self, key_down: Callable[[int], bool]) -> bool:
-        """F10 opens / closes the focus menu; while it is open Num1..Num6 pick, Num0 = off. True while the menu is open."""
+        """F10 opens / closes the focus menu; while it is open Num1..Num7 pick, Num0 = off. True while the menu is open."""
         f10 = bool(key_down(VK_F10))
         if f10 and not self._f10_prev:
             self.focus_open_until = 0.0 if self.focus_open else time.monotonic() + self.choose_window_sec
             if self.focus_open:
-                print("[FOCUS] F10 menu: Num1 calm driving | Num2 rogue driving | Num3 shoot | Num4 fight | Num5 explore | Num6 find a vehicle | Num0 OFF", flush=True)
+                print("[FOCUS] F10 menu: Num1 calm driving | Num2 rogue driving | Num3 shoot | Num4 fight | Num5 explore | Num6 find a vehicle | Num7 rogue agent | Num0 OFF", flush=True)
             self.refresh()
         self._f10_prev = f10
         if not self.focus_open:

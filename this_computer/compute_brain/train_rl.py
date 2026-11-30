@@ -404,13 +404,25 @@ def transfer_cnn_weights(src_path: Path, dst_model: PPO | SAC, freeze_cnn: bool 
             break
         except Exception:
             continue
-    if src_model is None:
-        raise ValueError(f"Could not load source checkpoint for transfer learning: {src_path}")
+    src_extractors = _iter_feature_extractors(src_model) if src_model is not None else []
+    if src_extractors:
+        src_state = {k: v.detach().cpu().clone() for k, v in src_extractors[0].state_dict().items()}
+    else:
+        from stable_baselines3.common.save_util import load_from_zip_file
 
-    src_extractors = _iter_feature_extractors(src_model)
-    if not src_extractors:
-        raise ValueError(f"Source checkpoint has no CNN features_extractor: {src_path}")
-    src_state = {k: v.detach().cpu().clone() for k, v in src_extractors[0].state_dict().items()}
+        try:
+            _, params, _ = load_from_zip_file(str(src_path), device="cpu")
+        except Exception as exc:
+            raise ValueError(f"Could not load source checkpoint for transfer learning: {src_path}") from exc
+        pol = (params or {}).get("policy", {})
+        prefix = next((p for p in ("actor.features_extractor.", "features_extractor.") if any(k.startswith(p) for k in pol)), "")
+        src_state = {
+            k[len(prefix):]: v.detach().cpu().clone()
+            for k, v in pol.items()
+            if k.startswith(prefix + "image_net.") or k.startswith(prefix + "cnn.") or (not prefix and k.startswith("cnn."))
+        }
+        if not src_state:
+            raise ValueError(f"Could not load source checkpoint for transfer learning: {src_path}")
 
     transferred = 0
     for dst_ext in _iter_feature_extractors(dst_model):
@@ -860,7 +872,7 @@ def main() -> None:
     parser.add_argument("--shift-pad", type=int, default=None, help="DrQ random-shift augmentation pixels (0 = off; default: the profile's value)")
     parser.add_argument("--coach", type=float, default=0.0, help="Share (0..0.9) of the DRIVING time in which a scripted coach drives and the trainer learns from it like from your F11 demonstrations (marked human in the log, never counted as the agent). 0 = off")
     parser.add_argument("--shoot-drill", action="store_true", help="In the shoot-practice activity: stand still and scan / shoot for 25 s (no idle penalty), then walk 3 s to a new spot, repeat")
-    parser.add_argument("--focus", default="", help="Train ONE thing only: calm | rogue | shoot | fight | explore | vehicle (or an activity name). The activity is locked to it "
+    parser.add_argument("--focus", default="", help="Train ONE thing only: calm | rogue | shoot | fight | explore | vehicle | rogue_agent (or an activity name). The activity is locked to it "
                         "(whatever the Game PC menu says) and only the matching agent learns; the others keep their weights")
     parser.add_argument("--reward-vector", action="store_true", help="Also give the agent the per-group reward of the last decision (what paid / what cost, not only the sum). Changes the network input: a NEW run (an old checkpoint cannot be resumed)")
     parser.add_argument("--no-vector-obs", action="store_true", help="Legacy image-only observations (no speed/heading/objective vector)")

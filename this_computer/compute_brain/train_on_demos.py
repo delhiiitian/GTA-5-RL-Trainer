@@ -4,7 +4,8 @@ It uses every demonstration it can find: the run's own demos_<mode> folder plus 
 what you pressed in those situations. Each call goes over the data several times (epochs), measures itself on pieces of your recordings that it never
 trained on (validation), keeps the best state and saves it only if it really got better. Run it again and it continues from where it stopped.
 
-    python -m compute_brain.train_on_demos --run models/v2 --mode driving                  (stop the trainer first)
+    python -m compute_brain.train_on_demos --run models/v2                                (all agents, stop trainer first)
+    python -m compute_brain.train_on_demos --run models/v2 --mode shoot                   (just one agent)
     python -m compute_brain.train_on_demos --run models/v2 --mode driving --epochs 12 --extra models/rl_checkpoints
     python -m compute_brain.train_on_demos --run models/v2 --mode driving --reset-head     (also resets a collapsed steering output first)
 
@@ -29,8 +30,34 @@ KEYS_NEEDED = ("img", "vec", "act")
 VEC_IN_VEHICLE = 4
 WALL_SLOTS = (21, 22)          # free distance ahead / side with more room: older recordings hold other values there
 BLOCK = 40                     # validation pieces are blocks of 40 consecutive steps (neighbouring frames are almost identical)
-DIM_WEIGHT = np.array([1.0, 1.0, 0.3, 0.3, 0.3, 0.3], np.float32)  # steer, throttle matter most; the rarely used outputs less
+DIM_WEIGHT = np.array([1.0, 1.0, 0.3, 0.3, 0.3, 0.3], np.float32)  # driving: steer, throttle matter most; secondary outputs less
+COMBAT_DIM_WEIGHT = np.array([1.0, 1.0, 1.0, 1.0, 0.3, 0.3], np.float32)  # shoot / fight: aim yaw, move, aim pitch, fire/punch all matter
+FOOT_DIM_WEIGHT = np.array([1.0, 1.0, 0.5, 0.6, 0.5, 0.3], np.float32)
 FOOT_MODES = ("on_foot", "shoot", "fight")
+CORE_MODES = ("driving", "on_foot", "shoot", "fight")
+
+
+def _dim_weights(mode: str) -> np.ndarray:
+    if mode in ("shoot", "fight"):
+        return COMBAT_DIM_WEIGHT
+    if mode == "driving":
+        return DIM_WEIGHT
+    return FOOT_DIM_WEIGHT
+
+
+def _discover_modes(run_dir: Path) -> list[str]:
+    """Every saved agent checkpoint `<run_dir>/gtav_sac_<mode>_latest.zip`, core modes first."""
+    found: set[str] = set()
+    for p in sorted(run_dir.glob("gtav_sac_*_latest.zip")):
+        name = p.name
+        if ".old_" in name or ".before_" in name:
+            continue
+        mode = name[len("gtav_sac_"):-len("_latest.zip")]
+        if mode and mode not in ("unified", "v2"):
+            found.add(mode)
+    ordered = [m for m in CORE_MODES if m in found]
+    ordered.extend(sorted(found - set(CORE_MODES)))
+    return ordered
 
 
 def _running_trainer() -> bool:
@@ -93,20 +120,20 @@ def _batch(sources: list[Source], picks: list[tuple[int, int]], model, vec_dim: 
     return ot, th.as_tensor(np.stack(acts), device=dev)
 
 
-def run(args: argparse.Namespace) -> None:
+def _train_one(args: argparse.Namespace, mode: str, required: bool = True) -> bool:
     import torch as th
-    from stable_baselines3 import SAC
 
     import compute_brain.rl_features  # noqa: F401  (registers the custom policy classes)
+    from compute_brain.multi_policy import load_sac_with_upgrade
 
     root = Path(__file__).resolve().parent.parent
     run_dir = Path(args.run) if Path(args.run).is_absolute() else root / args.run
-    mode = args.mode
-    if _running_trainer():
-        raise SystemExit("The trainer is running: close it first (it owns the checkpoint).")
     path = run_dir / f"gtav_sac_{mode}_latest.zip"
     if not path.exists():
-        raise SystemExit(f"{path} does not exist")
+        if required:
+            raise SystemExit(f"{path} does not exist")
+        print(f"[DEMOS] skipping {mode}: {path.name} does not exist", flush=True)
+        return False
     need = 2.2 * path.stat().st_size
     free = shutil.disk_usage(run_dir).free
     if free < need:
@@ -117,29 +144,41 @@ def run(args: argparse.Namespace) -> None:
     for f in folders:
         if (f / "act.npy").exists() and (f / "vec.npy").exists() and (f / "img.npy").exists():
             s = Source(f, mode)
-            print(f"[DEMOS] {f}: {s.n_total} steps, {s.n_used} usable for {mode}")
+            print(f"[DEMOS] {f}: {s.n_total} steps, {s.n_used} usable for {mode}", flush=True)
             sources.append(s)
     if not sources or sum(s.n_used for s in sources) < 64:
-        raise SystemExit("Not enough usable demonstrations for this agent.")
+        if required:
+            raise SystemExit("Not enough usable demonstrations for this agent.")
+        print(f"[DEMOS] skipping {mode}: fewer than 64 usable steps", flush=True)
+        return False
 
     train = [(i, int(r)) for i, s in enumerate(sources) for r, v in zip(s.rows, s.is_val) if not v]
     val = [(i, int(r)) for i, s in enumerate(sources) for r, v in zip(s.rows, s.is_val) if v]
-    print(f"[DEMOS] training on {len(train)} steps, validating on {len(val)} steps you recorded in other places/moments")
+    if not val:
+        all_rows = [(i, int(r)) for i, s in enumerate(sources) for r in s.rows]
+        train = [x for idx, x in enumerate(all_rows) if idx % 7 != 3]
+        val = [x for idx, x in enumerate(all_rows) if idx % 7 == 3]
+    print(f"[DEMOS] ({mode}) training on {len(train)} steps, validating on {len(val)} steps you recorded in other places/moments", flush=True)
 
     dev = "cuda" if th.cuda.is_available() else "cpu"
-    model = SAC.load(str(path), device="cpu")
+    model, upgraded = load_sac_with_upgrade(path, device="cpu", buffer_size=64, shift_pad=2)
     if args.reset_head:
         from compute_brain.reset_actor import reset_head_inplace
 
         reset_head_inplace(model, args.ent_coef)
-        print("[BC] the steering / throttle output layer was reset first")
+        model.actor.optimizer = model.policy.optimizer_class(
+            model.actor.parameters(), lr=model.lr_schedule(1), **model.policy.optimizer_kwargs
+        )
+        print(f"[BC] ({mode}) the output layer and actor optimizer were reset first", flush=True)
     sp = model.observation_space.spaces
     vec_dim = sp["vec"].shape[0]
     hist_shape = sp["hist"].shape if "hist" in sp else None
     model.policy.to(dev)
     model.policy.set_training_mode(True)
-    opt = th.optim.Adam(model.actor.parameters(), lr=args.lr)
-    w = th.as_tensor(DIM_WEIGHT, device=dev)
+    lr = max(args.lr, 2e-4) if (upgraded or args.reset_head) else args.lr
+    opt = th.optim.Adam(model.actor.parameters(), lr=lr)
+    dw = _dim_weights(mode)
+    w = th.as_tensor(dw, device=dev)
 
     def evaluate():
         model.policy.set_training_mode(False)
@@ -151,13 +190,14 @@ def run(args: argparse.Namespace) -> None:
                 tgts.append(tgt.cpu().numpy())
         model.policy.set_training_mode(True)
         p, t = np.concatenate(preds), np.concatenate(tgts)
-        err = float((((p - t) ** 2) * DIM_WEIGHT).sum(1).mean() / DIM_WEIGHT.sum())
-        base = float(((t - t.mean(0)) ** 2 * DIM_WEIGHT).sum(1).mean() / DIM_WEIGHT.sum())
-        corr = [float(np.corrcoef(p[:, j], t[:, j])[0, 1]) if p[:, j].std() > 1e-6 and t[:, j].std() > 1e-6 else float("nan") for j in (0, 1)]
+        err = float((((p - t) ** 2) * dw).sum(1).mean() / dw.sum())
+        base = float(((t - t.mean(0)) ** 2 * dw).sum(1).mean() / dw.sum())
+        corr = [float(np.corrcoef(p[:, j], t[:, j])[0, 1]) if p[:, j].std() > 1e-6 and t[:, j].std() > 1e-6 else float("nan") for j in range(4)]
         return err, base, corr, p, t
 
     err0, base, corr0, p0, t0 = evaluate()
-    print(f"[BC] before: val error {err0:.3f} (baseline {base:.3f}), match steer {corr0[0]:+.2f} throttle {corr0[1]:+.2f}")
+    extra_c0 = f" pitch {corr0[2]:+.2f} fire {corr0[3]:+.2f}" if mode in ("shoot", "fight") else ""
+    print(f"[BC] ({mode}) before: val error {err0:.3f} (baseline {base:.3f}), match steer {corr0[0]:+.2f} throttle {corr0[1]:+.2f}{extra_c0}", flush=True)
     best = (err0, {k: v.detach().cpu().clone() for k, v in model.actor.state_dict().items()}, 0)
     rng = np.random.default_rng(int(time.time()))
     bad = 0
@@ -184,36 +224,64 @@ def run(args: argparse.Namespace) -> None:
             bad, flag = 0, "  <- best so far"
         else:
             bad += 1
-        print(f"[BC] epoch {epoch}/{args.epochs}: train loss {tot / max(nb, 1):.3f} | val error {err:.3f} | match steer {corr[0]:+.2f} throttle {corr[1]:+.2f} "
+        extra_c = f" pitch {corr[2]:+.2f} fire {corr[3]:+.2f}" if mode in ("shoot", "fight") else ""
+        print(f"[BC] ({mode}) epoch {epoch}/{args.epochs}: train loss {tot / max(nb, 1):.3f} | val error {err:.3f} | match steer {corr[0]:+.2f} throttle {corr[1]:+.2f}{extra_c} "
               f"| {time.time() - t_start:.0f}s{flag}", flush=True)
         if bad >= args.patience:
-            print(f"[BC] no improvement for {args.patience} epochs: stopping (it would only memorise the recordings)")
+            print(f"[BC] ({mode}) no improvement for {args.patience} epochs: stopping (it would only memorise the recordings)", flush=True)
             break
 
     model.actor.load_state_dict(best[1])
+    with th.no_grad():
+        # Tighten exploration noise after supervised BC so live rollouts follow the learned policy instead of ~0.9 Gaussian jitter
+        model.actor.log_std.weight.mul_(0.25)
+        model.actor.log_std.bias.fill_(-1.2)
+        if getattr(model, "log_ent_coef", None) is not None:
+            import math
+            model.log_ent_coef.data.fill_(math.log(0.1))
     model.policy.set_training_mode(False)
     err, base, corr, p, t = evaluate()
-    print(f"[BC] best epoch {best[2]}: val error {err0:.3f} -> {err:.3f} (baseline {base:.3f}); match steer {corr0[0]:+.2f} -> {corr[0]:+.2f}, throttle {corr0[1]:+.2f} -> {corr[1]:+.2f}")
-    print(f"[BC] steering to the right (>0.15): you {100 * (t[:, 0] > 0.15).mean():.0f}% | agent {100 * (p[:, 0] > 0.15).mean():.0f}%   "
-          f"to the left (<-0.15): you {100 * (t[:, 0] < -0.15).mean():.0f}% | agent {100 * (p[:, 0] < -0.15).mean():.0f}%")
-    if best[2] == 0 and not args.reset_head:
-        print("[BC] it did not get better than it was: NOT saved (the checkpoint is unchanged)")
-        return
+    print(f"[BC] ({mode}) best epoch {best[2]}: val error {err0:.3f} -> {err:.3f} (baseline {base:.3f}); match steer {corr0[0]:+.2f} -> {corr[0]:+.2f}, throttle {corr0[1]:+.2f} -> {corr[1]:+.2f}", flush=True)
+    print(f"[BC] ({mode}) steering to the right (>0.15): you {100 * (t[:, 0] > 0.15).mean():.0f}% | agent {100 * (p[:, 0] > 0.15).mean():.0f}%   "
+          f"to the left (<-0.15): you {100 * (t[:, 0] < -0.15).mean():.0f}% | agent {100 * (p[:, 0] < -0.15).mean():.0f}%", flush=True)
+    if best[2] == 0 and not args.reset_head and not upgraded:
+        print(f"[BC] ({mode}) it did not get better than it was: NOT saved (the checkpoint is unchanged)", flush=True)
+        return False
     model.policy.to("cpu")
     stamp = time.strftime("%Y%m%d_%H%M%S")
     backup = path.with_name(f"{path.stem}.before_bc_{stamp}.zip")
-    shutil.copy2(path, backup)
+    if path.exists():
+        shutil.copy2(path, backup)
     for old in sorted(path.parent.glob(f"{path.stem}.before_bc_*.zip"))[:-2]:
         old.unlink()  # only the last two backups are kept
     model.actor.optimizer = model.policy.optimizer_class(model.actor.parameters(), lr=model.lr_schedule(1), **model.policy.optimizer_kwargs)
     model.save(str(path))
-    print(f"[BC] saved {path.name} (backup {backup.name}). Run it again to continue; start the trainer when you are happy.")
+    msg_bak = f" (backup {backup.name})" if backup.exists() else ""
+    print(f"[BC] ({mode}) saved {path.name}{msg_bak}. Run it again to continue; start the trainer when you are happy.", flush=True)
+    return True
+
+
+def run(args: argparse.Namespace) -> None:
+    if _running_trainer():
+        raise SystemExit("The trainer is running: close it first (it owns the checkpoint).")
+    root = Path(__file__).resolve().parent.parent
+    run_dir = Path(args.run) if Path(args.run).is_absolute() else root / args.run
+    raw_mode = (getattr(args, "mode", "all") or "all").strip()
+    if raw_mode.lower() == "all":
+        modes = _discover_modes(run_dir)
+        if not modes:
+            raise SystemExit(f"No agent checkpoints found in {run_dir}")
+        print(f"[DEMOS] training ALL modes found in {run_dir}: {', '.join(modes)}", flush=True)
+        trained = [m for m in modes if _train_one(args, m, required=False)]
+        print(f"[DEMOS] finished all modes (saved: {', '.join(trained) if trained else 'none — already optimal or <64 steps'})", flush=True)
+        return
+    _train_one(args, raw_mode, required=True)
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Offline imitation training on all your recordings")
     ap.add_argument("--run", default="models/v2")
-    ap.add_argument("--mode", default="driving", help="driving | on_foot | shoot | fight")
+    ap.add_argument("--mode", default="all", help="all | driving | on_foot | shoot | fight (or any skill checkpoint name)")
     ap.add_argument("--extra", nargs="*", default=[], help="more run folders whose demos_<mode> are used too, e.g. models/rl_checkpoints")
     ap.add_argument("--epochs", type=int, default=80)
     ap.add_argument("--batch", type=int, default=128)

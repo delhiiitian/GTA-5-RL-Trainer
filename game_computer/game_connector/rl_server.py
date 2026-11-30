@@ -296,7 +296,7 @@ def appeared_cop(cur: Any, start: Any) -> bool:
 
 
 DEFAULT_COMMAND_PORT = 5557
-SERVER_VERSION = "v5.4-2026-11-30"  # bump when rl_server.py changes; the trainer prints it
+SERVER_VERSION = "v5.6-2026-12-01"  # bump when rl_server.py changes; the trainer prints it
 
 
 class ScriptCommandSender:
@@ -1913,11 +1913,16 @@ class RLBridgeServer:
                 if want_fire:
                     click = getattr(self.actuator, "click_fire", None)
                     if self.crosshair_fire and callable(click):
-                        if self._weapon_is_melee(pre_pkt) and callable(getattr(self.actuator, "melee_press", None)):
-                            self.actuator.melee_press()  # bare hands / a melee weapon: the melee key (R) punches, a click would only aim
+                        if self._weapon_is_melee(pre_pkt):
+                            act_l = self._act_name().lower()
+                            if self._close_melee(pre_pkt) or not act_l or act_l.startswith("mix"):
+                                if callable(getattr(self.actuator, "melee_press", None)):
+                                    self.actuator.melee_press()  # bare hands / pulled-out close combat: melee key (R)
+                                else:
+                                    click()
+                                self._register_swing(pre_pkt)
                         else:
                             click()  # a real shot along the crosshair: the policy must also AIM (camera yaw/pitch) to hit
-                        self._register_swing(pre_pkt)  # ... or a swing / punch when the weapon is melee or bare hands
                     else:
                         # Auto-aimed shot at the best target (cops first when wanted); the policy decides WHEN to shoot
                         self.commands.send(fire=1)
@@ -1928,13 +1933,23 @@ class RLBridgeServer:
                 self._foot_last_pos = None
                 self._foot_still_steps = 0
                 self._foot_hist.clear()
-                if pre_pkt is not None and pre_pkt.in_vehicle and (pre_pkt.cam_pitch < -22.0 or pre_pkt.cam_pitch > 12.0):
-                    # Keep driving camera from getting stuck overhead looking down at the roof
-                    pitch_err = -8.0 - float(pre_pkt.cam_pitch)
-                    sens = float(getattr(self.actuator, "camera_sensitivity", 3.5))
-                    dy_veh = int(max(-45, min(45, round(-pitch_err * 0.6 * sens))))
-                    if dy_veh != 0:
-                        _send_relative_mouse(0, dy_veh)
+                if pre_pkt is not None and pre_pkt.in_vehicle:
+                    cam_yaw = float(getattr(pre_pkt, "cam_player_angle", 0.0) or 0.0)
+                    cam_p = float(getattr(pre_pkt, "cam_pitch", -8.0) or -8.0)
+                    need_yaw = abs(cam_yaw) > 18.0 and (throttle_cmd >= -0.25 or abs(cam_yaw) > 60.0)
+                    need_pitch = cam_p < -22.0 or cam_p > 12.0
+                    if (need_yaw or need_pitch) and (time.monotonic() - getattr(self, "_last_veh_cam_at", 0.0)) >= 0.14:
+                        raw_sens = getattr(self.actuator, "camera_sensitivity", 3.5)
+                        sens = float(raw_sens) if isinstance(raw_sens, (int, float)) else 3.5
+                        dx_veh = int(max(-75, min(75, round(cam_yaw * 0.65 * sens)))) if need_yaw else 0
+                        dy_veh = 0
+                        if need_pitch:
+                            # Keep driving camera from getting stuck overhead looking down at the roof
+                            pitch_err = -8.0 - cam_p
+                            dy_veh = int(max(-45, min(45, round(-pitch_err * 0.6 * sens))))
+                        if dx_veh != 0 or dy_veh != 0:
+                            self._last_veh_cam_at = time.monotonic()
+                            _send_relative_mouse(dx_veh, dy_veh)
                 speed_now = pre_pkt.speed if (pre_pkt is not None and pre_pkt.in_vehicle) else 0.0
                 _agent_throttle = float(throttle_cmd)
                 throttle_cmd = self._gate_reverse(throttle_cmd, pre_pkt)  # reverse ONLY when the car is stuck / blocked
@@ -2095,9 +2110,12 @@ class RLBridgeServer:
             return None
         raw = pkt.to_raw()
         cop_d = float(raw.get("nearest_cop_dist") if raw.get("nearest_cop_dist") is not None else -1.0)
-        if not (0.0 <= cop_d <= 40.0) or int(raw.get("wanted_level") or 0) <= 0:
+        act = self._act_name().lower()
+        if not (0.0 <= cop_d <= 40.0):
             return None
-        if not (self._act_name().lower() == "drive rogue" or self._under_attack(pkt)):
+        if int(raw.get("wanted_level") or 0) <= 0 and act != "rogue agent":
+            return None
+        if not ("rogue" in act or self._under_attack(pkt)):
             return None
         return float(raw.get("nearest_cop_angle") or 0.0)
 
@@ -2119,29 +2137,35 @@ class RLBridgeServer:
     def _weapon_is_melee(self, pkt: Any) -> bool:
         return self._weapon_of(pkt) in MELEE_WEAPON_HASHES
 
+    def _close_melee(self, pkt: Any) -> bool:
+        """True only in 'fight bare hands' or right after being pulled out of a vehicle with someone in arm's reach (<= 2.5 m)."""
+        if pkt is None or pkt.in_vehicle or pkt.is_dead:
+            return False
+        name = self._act_name().lower()
+        if "bare" in name or "fight" in name:
+            return True
+        raw = pkt.to_raw()
+        ped_d = float(raw.get("nearest_ped_dist") if raw.get("nearest_ped_dist") is not None else -1.0)
+        now = time.monotonic()
+        pulled_out = (now - getattr(self, "_veh_seen_at", -99.0)) < 20.0 and (now - self._last_exit_at) > 20.0
+        return 0.0 <= ped_d <= 2.5 and pulled_out
+
     def _weapon_manager(self, pkt: Any, wants_fire: bool) -> None:
         """Take the right weapon out. After a death / respawn the hands are empty (the telemetry mod hands the guns back, but they stay
-        holstered): an agent that wants to shoot gets the pistol; in 'fight bare hands' the agent gets the fists back. Weapon keys come
-        from keybindings.json -> weapon_slots. At most one switch per 2.5 s."""
+        holstered): an agent that wants to shoot gets a gun; in 'fight bare hands' or pulled-out close combat it gets fists. Weapon keys
+        come from keybindings.json -> weapon_slots. At most one switch per 2.5 s."""
         now = time.monotonic()
         if now - getattr(self, "_last_equip_at", 0.0) < 2.5:
             return
         weapon = self._weapon_of(pkt)
         if weapon == 0:
             return  # selected weapon unknown (old telemetry mod): do nothing
-        name = (self.menu.current.name if self.menu is not None and getattr(self.menu, "current", None) is not None else "").lower()
-        bare = "bare" in name or "fight" in name
         equip = getattr(self.actuator, "equip", None)
         if not callable(equip):
             return
         raw = pkt.to_raw() if pkt is not None else {}
-        # CLOSE COMBAT: somebody is right at the player (usually the owner who comes back and pulls the player out of the stolen car):
-        # fists + swings. Everything else on foot is the gun: the plan is "get to a vehicle, or draw the gun and shoot".
-        ped_d = float(raw.get("nearest_ped_dist") if raw.get("nearest_ped_dist") is not None else -1.0)
-        pulled_out = (now - getattr(self, "_veh_seen_at", -99.0)) < 20.0 and (now - self._last_exit_at) > 20.0  # left the car without choosing to
-        close = 0.0 <= ped_d <= 2.5 and (pulled_out or float(raw.get("attackers") or 0) > 0)
         melee_now = weapon in MELEE_WEAPON_HASHES
-        if bare or close:
+        if self._close_melee(pkt):
             if not melee_now:
                 self._last_equip_at = now
                 equip("unarmed")

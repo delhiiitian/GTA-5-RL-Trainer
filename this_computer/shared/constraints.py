@@ -24,7 +24,7 @@ DEFAULT_RULES: list[dict[str, Any]] = [
         "kind": "block_fire",
         "when": {"nearest_cop_dist": ["between", 0.0, 40.0]},
         "scope": ["*"],
-        "except_scope": ["drive rogue"],
+        "except_scope": ["drive rogue", "rogue agent"],
         "unless": {"x_under_attack": ["is", True]},
         "note": "the shot is dropped while a police officer is within 40 m - EXCEPT in rogue mode, and in self-defence (the player was hurt in the last 4 s / is attacked)",
     },
@@ -66,11 +66,16 @@ DEFAULT_RULES: list[dict[str, Any]] = [
 
 
 def _upgrade(rules: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """An older constraints.json (written before rogue mode / self-defence existed) gets the two exceptions added in memory."""
+    """An older constraints.json (written before rogue mode / self-defence existed) gets the rogue-mode and self-defence exceptions in memory."""
     out = []
     for r in rules:
-        if r.get("name") == "never shoot police" and "except_scope" not in r and "unless" not in r:
-            r = dict(r, except_scope=["drive rogue"], unless={"x_under_attack": ["is", True]})
+        if r.get("name") == "never shoot police":
+            r = dict(r)
+            if "except_scope" not in r and "unless" not in r:
+                r["except_scope"] = ["drive rogue", "rogue agent"]
+                r["unless"] = {"x_under_attack": ["is", True]}
+            elif isinstance(r.get("except_scope"), list) and "drive rogue" in r["except_scope"] and "rogue agent" not in r["except_scope"]:
+                r["except_scope"] = [*r["except_scope"], "rogue agent"]
         out.append(r)
     return out
 

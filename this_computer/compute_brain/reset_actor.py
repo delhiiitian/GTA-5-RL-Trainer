@@ -39,10 +39,8 @@ def reset_head_inplace(model, ent_coef: float = 0.3) -> None:
 
 
 def reset(run: Path, mode: str, ent_coef: float = 0.3, bc_steps: int = 800) -> Path:
-    import torch as th
-    from stable_baselines3 import SAC
-
     import compute_brain.rl_features  # noqa: F401  (registers the custom policy classes)
+    from compute_brain.multi_policy import load_sac_with_upgrade
 
     path = run / f"gtav_sac_{mode}_latest.zip"
     if not path.exists():
@@ -54,7 +52,7 @@ def reset(run: Path, mode: str, ent_coef: float = 0.3, bc_steps: int = 800) -> P
                          "Free some space first; a save that runs out of disk would damage the checkpoint.")
     backup = path.with_name(f"{path.stem}.before_reset_{time.strftime('%Y%m%d_%H%M%S')}.zip")
     shutil.copy2(path, backup)
-    model = SAC.load(str(path), device="cpu")
+    model, _ = load_sac_with_upgrade(path, device="cpu", buffer_size=64, shift_pad=2)
     reset_head_inplace(model, ent_coef)
     if bc_steps > 0:
         _copy_demos(model, run, mode, bc_steps)

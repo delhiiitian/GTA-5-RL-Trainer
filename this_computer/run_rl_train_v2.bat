@@ -16,12 +16,12 @@ for %%F in (reward_matrix.csv constraints.json custom_rewards.json objective.jso
 
 where python >nul 2>&1
 if %errorlevel%==0 (
-    python -m compute_brain.train_rl --mode train --algo sac --batch-size 512 --gradient-steps 8 --buffer-size 20000 --learning-starts 256 --device cuda --save-dir models/v2 --reward-vector --coach 0.3 --shoot-drill --vision cnn %*
+    python -m compute_brain.train_rl --mode train --algo sac --batch-size 256 --gradient-steps 4 --buffer-size 20000 --learning-starts 256 --bc-weight 0.25 --aux-weight 0.1 --shift-pad 2 --device cuda --save-dir models/v2 --reward-vector --coach 0.3 --shoot-drill --vision cnn %*
     goto :done
 )
 where py >nul 2>&1
 if %errorlevel%==0 (
-    py -3 -m compute_brain.train_rl --mode train --algo sac --batch-size 512 --gradient-steps 8 --buffer-size 20000 --learning-starts 256 --device cuda --save-dir models/v2 --reward-vector --coach 0.3 --shoot-drill --vision cnn %*
+    py -3 -m compute_brain.train_rl --mode train --algo sac --batch-size 256 --gradient-steps 4 --buffer-size 20000 --learning-starts 256 --bc-weight 0.25 --aux-weight 0.1 --shift-pad 2 --device cuda --save-dir models/v2 --reward-vector --coach 0.3 --shoot-drill --vision cnn %*
     goto :done
 )
 echo [ERROR] Python was not found in PATH.
