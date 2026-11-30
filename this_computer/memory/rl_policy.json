@@ -1,0 +1,475 @@
+{
+  "total_steps": 1186,
+  "episode_stats": {
+    "wins": 5,
+    "failures": 10
+  },
+  "learned_lessons": [
+    "FAILED in 60s 'Head onto the nearest wide avenue or highw': timed out after 60s; penalized repeating those moves.",
+    "FAILED in 60s 'Find a heavy truck, van, or bus on a road ': stuck/off-road in road; penalized repeating those moves.",
+    "FAILED in 60s 'Find a motorcycle or bicycle on the road a': timed out after 60s; penalized repeating those moves.",
+    "FAILED in 60s 'Roleplay on the street as a polite citizen': timed out after 60s; penalized repeating those moves.",
+    "FAILED in 60s 'Find a bright storefront, billboard, or la': stuck/off-road in road; penalized repeating those moves.",
+    "WIN (+3.0): 'Find the nearest building or vehicle from where ' (objective completed)",
+    "WIN (+3.0): 'Find the nearest building or vehicle from where ' (objective completed)",
+    "FAIL (-2.0): 'Steal the car by taking control of it and dr' -> stalled without progress for 8 steps in road"
+  ],
+  "q_table": {
+    "C_open|L_open|R_open": {
+      "veer_left": 0.9999,
+      "turn_left_90": -0.3015,
+      "sprint_forward": -0.3651,
+      "walk_forward": -0.3451,
+      "enter_exit_car": -0.2469,
+      "veer_right": -0.3685,
+      "turn_right_90": -0.1461,
+      "back_up": -0.2053,
+      "vault_forward": 0.4122
+    },
+    "C_open|L_tight|R_open": {
+      "veer_right": -0.3969,
+      "turn_right_90": -0.528,
+      "walk_forward": -0.2087,
+      "sprint_forward": -0.3291,
+      "vault_forward": 0.7615,
+      "enter_exit_car": 0.0241,
+      "turn_left_90": -0.2054,
+      "back_up": -0.2539,
+      "veer_left": -0.4909
+    },
+    "C_open|L_open|R_tight": {
+      "turn_left_90": -0.1444,
+      "sprint_forward": 0.0699,
+      "walk_forward": 0.3218,
+      "veer_right": -0.2975,
+      "veer_left": 0.9933,
+      "enter_exit_car": -0.28,
+      "turn_right_90": -0.315,
+      "vault_forward": -0.2975,
+      "back_up": 0.2081
+    },
+    "C_open|L_tight|R_tight": {
+      "walk_forward": -0.542,
+      "sprint_forward": -0.6482,
+      "turn_right_90": -0.19,
+      "veer_right": -0.4709,
+      "back_up": -0.2701,
+      "veer_left": -0.1252,
+      "turn_left_90": -0.4314,
+      "vault_forward": -0.3672,
+      "enter_exit_car": -0.3204
+    },
+    "C_blocked|L_tight|R_tight": {
+      "veer_right": -0.105,
+      "veer_left": 0.2515,
+      "turn_left_90": 0.547,
+      "turn_right_90": 0.2638,
+      "enter_exit_car": -0.3325,
+      "vault_forward": -0.3325,
+      "back_up": -0.2021
+    },
+    "C_blocked|L_open|R_tight": {
+      "turn_left_90": -0.0875,
+      "veer_left": 0.9681,
+      "vault_forward": -0.3325,
+      "turn_right_90": -0.3719,
+      "veer_right": 0.2795,
+      "enter_exit_car": -0.3325,
+      "back_up": 0.0779
+    },
+    "C_blocked|L_tight|R_open": {
+      "veer_right": 0.8817,
+      "turn_right_90": 0.5197,
+      "enter_exit_car": -0.28,
+      "turn_left_90": -0.0875,
+      "vault_forward": 0.35
+    },
+    "C_blocked|L_open|R_open": {
+      "veer_left": 0.35,
+      "turn_left_90": 0.315
+    },
+    "textured|progressing": {
+      "turn_left_90": 0.4944,
+      "sprint_forward": 0.0323,
+      "veer_left": -0.2764,
+      "walk_forward": 0.465,
+      "veer_right": 0.2251,
+      "turn_right_90": -0.1611,
+      "escape_turn_right": 0.0484
+    },
+    "textured|stagnant": {
+      "escape_turn_left": -0.0503,
+      "escape_turn_right": -0.2625,
+      "walk_forward": 0.35
+    },
+    "flat|progressing": {
+      "walk_forward": 0.1215,
+      "veer_left": 0.184,
+      "turn_left_90": 0.9441,
+      "turn_right_90": 0.3347,
+      "veer_right": -0.1036,
+      "sprint_forward": 0.4296,
+      "escape_turn_right": 0.3325
+    },
+    "flat|stagnant": {
+      "escape_turn_left": -0.7133,
+      "escape_turn_right": -0.6935
+    },
+    "flat|circling": {
+      "walk_forward": -0.35,
+      "sprint_forward": -0.35,
+      "turn_left_90": 0.5483,
+      "turn_right_90": 0.764,
+      "veer_right": -0.35,
+      "veer_left": -0.35
+    },
+    "textured|circling": {
+      "veer_left": -0.1012,
+      "sprint_forward": 0.3234,
+      "turn_left_90": 0.0875,
+      "walk_forward": -0.2975,
+      "veer_right": 0.07,
+      "turn_right_90": 0.5486,
+      "escape_turn_left": -0.2625
+    },
+    "house_yard|stagnant": {
+      "veer_left": 0.35,
+      "escape_turn_right": -0.7261,
+      "escape_turn_left": -0.2424
+    },
+    "house_yard|progressing": {
+      "escape_turn_left": -0.6501,
+      "escape_turn_right": -0.7489,
+      "walk_forward": 0.35
+    },
+    "house_yard|circling": {
+      "escape_turn_left": -0.9285,
+      "escape_turn_right": -1.0651
+    },
+    "wall_corner|progressing": {
+      "walk_forward": 0.5154,
+      "turn_left_90": -0.6081,
+      "escape_turn_left": -0.2625,
+      "escape_turn_right": -0.4375,
+      "veer_left": 0.0494
+    },
+    "sidewalk|progressing": {
+      "turn_left_90": -0.2625,
+      "veer_left": 0.0834,
+      "escape_turn_right": 0.6206,
+      "walk_forward": 0.2503,
+      "escape_turn_left": 0.7059
+    },
+    "wall_corner|stagnant": {
+      "escape_turn_left": -0.4375,
+      "veer_left": -0.0592,
+      "escape_turn_right": 0.2017
+    },
+    "wall_corner|circling": {
+      "walk_forward": -0.0429,
+      "turn_left_90": 0.3325,
+      "turn_right_90": 0.4244
+    },
+    "road|progressing": {
+      "escape_turn_right": 0.3675,
+      "veer_left": 0.3519,
+      "walk_forward": -0.3441,
+      "turn_left_90": 0.1326,
+      "escape_turn_left": 0.4587,
+      "enter_exit_car": 0.3121,
+      "sprint_forward": 0.164
+    },
+    "road|stagnant": {
+      "escape_turn_left": -0.6002,
+      "veer_left": 0.2173,
+      "escape_turn_right": -0.4003,
+      "walk_forward": 0.2393,
+      "turn_left_90": -0.1306
+    },
+    "sidewalk|stagnant": {
+      "escape_turn_left": 0.0481,
+      "escape_turn_right": 0.3325
+    },
+    "unknown|moving": {
+      "walk_forward": 0.1637,
+      "enter_exit_car": 0.035,
+      "veer_left": 0.1575,
+      "turn_right_60": -0.0875
+    },
+    "house_yard|blocked": {
+      "enter_exit_car": 0.035
+    },
+    "house_yard|steady": {
+      "walk_forward": 0.1575
+    },
+    "house_yard|moving": {
+      "enter_exit_car": 0.0578,
+      "walk_forward": 0.3697
+    },
+    "road|moving": {
+      "walk_forward": 0.2034,
+      "turn_right_60": 0.3579,
+      "veer_left": -0.0567,
+      "turn_left_60": 0.3432,
+      "enter_exit_car": 0.1066,
+      "veer_right": 0.4432,
+      "sprint_forward": 0.2599
+    },
+    "road|steady": {
+      "veer_left": 0.0657,
+      "walk_forward": -0.6534,
+      "turn_right_60": -0.0875,
+      "turn_left_60": -0.0875,
+      "veer_right": -0.2494,
+      "enter_exit_car": 0.035
+    },
+    "unknown|steady": {
+      "turn_right_60": -0.0875,
+      "veer_right": 0.1575,
+      "enter_exit_car": 0.035
+    },
+    "road|blocked": {
+      "walk_forward": -1.0194,
+      "veer_left": -0.9862,
+      "enter_exit_car": -0.42
+    },
+    "sidewalk|moving": {
+      "veer_left": -0.1846,
+      "walk_forward": -0.1161
+    },
+    "sidewalk|steady": {
+      "walk_forward": -0.3427,
+      "enter_exit_car": -0.0678,
+      "veer_left": -0.2557
+    }
+  },
+  "visits": {
+    "C_open|L_open|R_open": {
+      "veer_left": 48,
+      "turn_left_90": 4,
+      "sprint_forward": 21,
+      "walk_forward": 19,
+      "enter_exit_car": 4,
+      "veer_right": 6,
+      "turn_right_90": 6,
+      "back_up": 6,
+      "vault_forward": 8
+    },
+    "C_open|L_tight|R_open": {
+      "veer_right": 10,
+      "turn_right_90": 7,
+      "walk_forward": 12,
+      "sprint_forward": 9,
+      "vault_forward": 9,
+      "enter_exit_car": 6,
+      "turn_left_90": 4,
+      "back_up": 3,
+      "veer_left": 2
+    },
+    "C_open|L_open|R_tight": {
+      "turn_left_90": 2,
+      "sprint_forward": 10,
+      "walk_forward": 17,
+      "veer_right": 1,
+      "veer_left": 29,
+      "enter_exit_car": 1,
+      "turn_right_90": 1,
+      "vault_forward": 1,
+      "back_up": 3
+    },
+    "C_open|L_tight|R_tight": {
+      "walk_forward": 18,
+      "sprint_forward": 8,
+      "turn_right_90": 12,
+      "veer_right": 7,
+      "back_up": 11,
+      "veer_left": 11,
+      "turn_left_90": 5,
+      "vault_forward": 13,
+      "enter_exit_car": 10
+    },
+    "C_blocked|L_tight|R_tight": {
+      "veer_right": 2,
+      "veer_left": 7,
+      "turn_left_90": 10,
+      "turn_right_90": 5,
+      "enter_exit_car": 1,
+      "vault_forward": 1,
+      "back_up": 2
+    },
+    "C_blocked|L_open|R_tight": {
+      "turn_left_90": 1,
+      "veer_left": 8,
+      "vault_forward": 1,
+      "turn_right_90": 2,
+      "veer_right": 9,
+      "enter_exit_car": 1,
+      "back_up": 2
+    },
+    "C_blocked|L_tight|R_open": {
+      "veer_right": 6,
+      "turn_right_90": 2,
+      "enter_exit_car": 1,
+      "turn_left_90": 1,
+      "vault_forward": 1
+    },
+    "C_blocked|L_open|R_open": {
+      "veer_left": 1,
+      "turn_left_90": 1
+    },
+    "textured|progressing": {
+      "turn_left_90": 14,
+      "sprint_forward": 6,
+      "veer_left": 14,
+      "walk_forward": 10,
+      "veer_right": 23,
+      "turn_right_90": 14,
+      "escape_turn_right": 2
+    },
+    "textured|stagnant": {
+      "escape_turn_left": 5,
+      "escape_turn_right": 1,
+      "walk_forward": 1
+    },
+    "flat|progressing": {
+      "walk_forward": 4,
+      "veer_left": 5,
+      "turn_left_90": 14,
+      "turn_right_90": 11,
+      "veer_right": 2,
+      "sprint_forward": 3,
+      "escape_turn_right": 1
+    },
+    "flat|stagnant": {
+      "escape_turn_left": 7,
+      "escape_turn_right": 6
+    },
+    "flat|circling": {
+      "walk_forward": 1,
+      "sprint_forward": 1,
+      "turn_left_90": 6,
+      "turn_right_90": 7,
+      "veer_right": 1,
+      "veer_left": 1
+    },
+    "textured|circling": {
+      "veer_left": 2,
+      "sprint_forward": 1,
+      "turn_left_90": 1,
+      "walk_forward": 1,
+      "veer_right": 1,
+      "turn_right_90": 2,
+      "escape_turn_left": 1
+    },
+    "house_yard|stagnant": {
+      "veer_left": 1,
+      "escape_turn_right": 8,
+      "escape_turn_left": 9
+    },
+    "house_yard|progressing": {
+      "escape_turn_left": 58,
+      "escape_turn_right": 45,
+      "walk_forward": 1
+    },
+    "house_yard|circling": {
+      "escape_turn_left": 25,
+      "escape_turn_right": 20
+    },
+    "wall_corner|progressing": {
+      "walk_forward": 8,
+      "turn_left_90": 2,
+      "escape_turn_left": 1,
+      "escape_turn_right": 1,
+      "veer_left": 6
+    },
+    "sidewalk|progressing": {
+      "turn_left_90": 1,
+      "veer_left": 4,
+      "escape_turn_right": 3,
+      "walk_forward": 9,
+      "escape_turn_left": 4
+    },
+    "wall_corner|stagnant": {
+      "escape_turn_left": 1,
+      "veer_left": 3,
+      "escape_turn_right": 4
+    },
+    "wall_corner|circling": {
+      "walk_forward": 3,
+      "turn_left_90": 1,
+      "turn_right_90": 2
+    },
+    "road|progressing": {
+      "escape_turn_right": 18,
+      "veer_left": 85,
+      "walk_forward": 172,
+      "turn_left_90": 13,
+      "escape_turn_left": 17,
+      "enter_exit_car": 2,
+      "sprint_forward": 2
+    },
+    "road|stagnant": {
+      "escape_turn_left": 6,
+      "veer_left": 22,
+      "escape_turn_right": 11,
+      "walk_forward": 18,
+      "turn_left_90": 2
+    },
+    "sidewalk|stagnant": {
+      "escape_turn_left": 2,
+      "escape_turn_right": 1
+    },
+    "unknown|moving": {
+      "walk_forward": 3,
+      "enter_exit_car": 1,
+      "veer_left": 1,
+      "turn_right_60": 1
+    },
+    "house_yard|blocked": {
+      "enter_exit_car": 1
+    },
+    "house_yard|steady": {
+      "walk_forward": 1
+    },
+    "house_yard|moving": {
+      "enter_exit_car": 2,
+      "walk_forward": 4
+    },
+    "road|moving": {
+      "walk_forward": 67,
+      "turn_right_60": 11,
+      "veer_left": 48,
+      "turn_left_60": 7,
+      "enter_exit_car": 17,
+      "veer_right": 8,
+      "sprint_forward": 2
+    },
+    "road|steady": {
+      "veer_left": 5,
+      "walk_forward": 11,
+      "turn_right_60": 1,
+      "turn_left_60": 1,
+      "veer_right": 4,
+      "enter_exit_car": 1
+    },
+    "unknown|steady": {
+      "turn_right_60": 1,
+      "veer_right": 1,
+      "enter_exit_car": 1
+    },
+    "road|blocked": {
+      "walk_forward": 5,
+      "veer_left": 6,
+      "enter_exit_car": 2
+    },
+    "sidewalk|moving": {
+      "veer_left": 4,
+      "walk_forward": 4
+    },
+    "sidewalk|steady": {
+      "walk_forward": 6,
+      "enter_exit_car": 2,
+      "veer_left": 2
+    }
+  }
+}

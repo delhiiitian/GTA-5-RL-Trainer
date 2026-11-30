@@ -1,0 +1,11 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+websockets>=13.0
+mss>=9.0.1
+pillow>=11.0.0
+numpy>=2.0.0
+pydirectinput>=1.0.4
+pygetwindow>=0.0.9
+pydantic>=2.9.0
+# Optional: captures GTA 5 game audio (WASAPI loopback) to stream to Compute Laptop OBS
+PyAudioWPatch>=0.2.12

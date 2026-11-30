@@ -1,0 +1,316 @@
+{
+  "score": -628.0,
+  "total_steps": 17564,
+  "on_road_steps": 9285,
+  "off_road_steps": 8279,
+  "q_table": {
+    "ON_ROAD|ROAD_R|CLEAR": {
+      "walk_straight": 0.8123,
+      "steer_right_gentle": 0.6387,
+      "steer_right_med": -1.2179,
+      "steer_left_gentle": -0.4296,
+      "run_straight": 0.8541,
+      "jump_curb": 0.0782,
+      "sidestep_right": -0.6172,
+      "sidestep_left": -1.4678,
+      "steer_left_med": 0.3
+    },
+    "ON_ROAD|ROAD_C|CLEAR": {
+      "steer_right_gentle": 0.981,
+      "walk_straight": 0.9798,
+      "steer_left_gentle": 0.9746,
+      "jump_curb": 0.0457,
+      "turn_to_road_right": 0.3,
+      "run_straight": -0.4612,
+      "steer_left_med": 0.0718,
+      "steer_right_med": 0.7115,
+      "sidestep_right": -1.2616,
+      "sidestep_left": 0.8165
+    },
+    "ON_ROAD|ROAD_L|CLEAR": {
+      "steer_left_gentle": 0.9566,
+      "walk_straight": -0.7333,
+      "steer_right_gentle": 0.1399,
+      "run_straight": 0.2671,
+      "steer_left_med": -1.1873,
+      "turn_to_road_right": -0.4103,
+      "jump_curb": -1.0208,
+      "turn_to_road_left": -1.37,
+      "sidestep_left": 0.0369,
+      "sidestep_right": -0.4183,
+      "steer_right_med": -1.1391
+    },
+    "ON_ROAD|NO_ROAD|CLEAR": {
+      "walk_straight": 0.3,
+      "steer_left_med": 0.027,
+      "steer_left_gentle": 0.515,
+      "steer_right_med": 0.3,
+      "run_straight": -0.5488,
+      "steer_right_gentle": 0.3,
+      "sidestep_left": 0.0102,
+      "jump_curb": 0.3,
+      "sidestep_right": 0.4365
+    },
+    "OFF_ROAD|ROAD_R|CLEAR": {
+      "steer_right_med": -1.9576,
+      "walk_straight": -1.9999,
+      "run_straight": -0.9264,
+      "steer_left_med": -1.4478,
+      "turn_to_road_left": -1.02,
+      "sidestep_right": -1.8445,
+      "sidestep_left": -1.9999,
+      "jump_curb": -1.3096
+    },
+    "OFF_ROAD|NO_ROAD|CLEAR": {
+      "turn_to_road_right": -1.9999,
+      "turn_to_road_left": -1.9743,
+      "jump_curb": -1.5718,
+      "steer_right_med": -0.6,
+      "run_straight": -1.9985,
+      "sidestep_right": -1.9999,
+      "sidestep_left": -1.5069,
+      "walk_straight": -1.9999
+    },
+    "OFF_ROAD|ROAD_L|CLEAR": {
+      "walk_straight": -1.3991,
+      "steer_left_med": -0.9936,
+      "steer_right_med": -1.9999,
+      "jump_curb": -1.8485,
+      "run_straight": -0.6408,
+      "turn_to_road_left": -1.9999,
+      "turn_to_road_right": -1.9999,
+      "sidestep_left": -0.3183,
+      "sidestep_right": -1.6912
+    },
+    "OFF_ROAD|ROAD_C|CLEAR": {
+      "walk_straight": -0.6534,
+      "steer_right_med": -0.3993,
+      "run_straight": -1.3683,
+      "steer_left_med": -1.9724,
+      "jump_curb": -1.7968,
+      "turn_to_road_left": -0.6,
+      "turn_to_road_right": -1.02,
+      "sidestep_right": -1.9999,
+      "sidestep_left": -1.9975
+    },
+    "ON_ROAD|ROAD_C|CAR_FRONT": {
+      "steer_left_med": 0.847,
+      "steer_right_med": -1.0117,
+      "walk_straight": 0.7124,
+      "steer_right_gentle": 0.4365,
+      "run_straight": -0.0892,
+      "sidestep_left": -0.3699,
+      "sidestep_right": 0.8667,
+      "jump_curb": 0.3,
+      "steer_left_gentle": 0.3
+    },
+    "ON_ROAD|ROAD_R|CAR_FRONT": {
+      "steer_right_med": -0.4029,
+      "steer_right_gentle": 0.51,
+      "steer_left_med": 0.2151,
+      "jump_curb": -0.15,
+      "run_straight": 0.51,
+      "sidestep_left": -0.099,
+      "sidestep_right": 0.216
+    },
+    "OFF_ROAD|ROAD_R|CAR_FRONT": {
+      "steer_left_med": -1.8641,
+      "steer_right_med": -0.8771,
+      "sidestep_right": -1.9993,
+      "sidestep_left": -1.9809,
+      "run_straight": -1.6639,
+      "walk_straight": -1.2111
+    },
+    "OFF_ROAD|ROAD_C|CAR_FRONT": {
+      "steer_left_med": 0.8319,
+      "steer_right_med": -0.0872,
+      "sidestep_right": -1.9086,
+      "sidestep_left": -0.6416,
+      "jump_curb": -0.15,
+      "run_straight": -1.02
+    },
+    "OFF_ROAD|ROAD_L|CAR_FRONT": {
+      "steer_left_med": -1.9746,
+      "steer_right_med": -0.9678,
+      "sidestep_left": -1.3427,
+      "jump_curb": -0.12,
+      "sidestep_right": -1.456,
+      "run_straight": -1.8847
+    },
+    "ON_ROAD|ROAD_L|CAR_FRONT": {
+      "steer_left_med": -0.6748,
+      "steer_right_med": -1.1648,
+      "sidestep_left": -0.873,
+      "sidestep_right": 0.3189,
+      "run_straight": -0.6,
+      "jump_curb": -0.15,
+      "steer_left_gentle": 0.3
+    },
+    "OFF_ROAD|NO_ROAD|CAR_FRONT": {
+      "turn_to_road_right": -1.02,
+      "jump_curb": -1.02,
+      "sidestep_right": -1.9999,
+      "sidestep_left": -1.678,
+      "run_straight": -0.6
+    },
+    "ON_ROAD|NO_ROAD|CAR_FRONT": {
+      "sidestep_left": -0.6,
+      "steer_right_med": -0.0135
+    }
+  },
+  "visits": {
+    "ON_ROAD|ROAD_R|CLEAR": {
+      "walk_straight": 55,
+      "steer_right_gentle": 635,
+      "steer_right_med": 97,
+      "steer_left_gentle": 93,
+      "run_straight": 799,
+      "jump_curb": 9,
+      "sidestep_right": 105,
+      "sidestep_left": 25,
+      "steer_left_med": 1
+    },
+    "ON_ROAD|ROAD_C|CLEAR": {
+      "steer_right_gentle": 554,
+      "walk_straight": 1670,
+      "steer_left_gentle": 400,
+      "jump_curb": 24,
+      "turn_to_road_right": 1,
+      "run_straight": 1577,
+      "steer_left_med": 64,
+      "steer_right_med": 61,
+      "sidestep_right": 88,
+      "sidestep_left": 66
+    },
+    "ON_ROAD|ROAD_L|CLEAR": {
+      "steer_left_gentle": 627,
+      "walk_straight": 71,
+      "steer_right_gentle": 122,
+      "run_straight": 805,
+      "steer_left_med": 162,
+      "turn_to_road_right": 15,
+      "jump_curb": 12,
+      "turn_to_road_left": 8,
+      "sidestep_left": 87,
+      "sidestep_right": 33,
+      "steer_right_med": 5
+    },
+    "ON_ROAD|NO_ROAD|CLEAR": {
+      "walk_straight": 1,
+      "steer_left_med": 3,
+      "steer_left_gentle": 6,
+      "steer_right_med": 1,
+      "run_straight": 6,
+      "steer_right_gentle": 1,
+      "sidestep_left": 4,
+      "jump_curb": 1,
+      "sidestep_right": 3
+    },
+    "OFF_ROAD|ROAD_R|CLEAR": {
+      "steer_right_med": 302,
+      "walk_straight": 87,
+      "run_straight": 754,
+      "steer_left_med": 5,
+      "turn_to_road_left": 2,
+      "sidestep_right": 251,
+      "sidestep_left": 176,
+      "jump_curb": 7
+    },
+    "OFF_ROAD|NO_ROAD|CLEAR": {
+      "turn_to_road_right": 189,
+      "turn_to_road_left": 107,
+      "jump_curb": 10,
+      "steer_right_med": 1,
+      "run_straight": 93,
+      "sidestep_right": 445,
+      "sidestep_left": 635,
+      "walk_straight": 44
+    },
+    "OFF_ROAD|ROAD_L|CLEAR": {
+      "walk_straight": 102,
+      "steer_left_med": 950,
+      "steer_right_med": 481,
+      "jump_curb": 40,
+      "run_straight": 1727,
+      "turn_to_road_left": 27,
+      "turn_to_road_right": 83,
+      "sidestep_left": 255,
+      "sidestep_right": 127
+    },
+    "OFF_ROAD|ROAD_C|CLEAR": {
+      "walk_straight": 59,
+      "steer_right_med": 4,
+      "run_straight": 550,
+      "steer_left_med": 12,
+      "jump_curb": 10,
+      "turn_to_road_left": 1,
+      "turn_to_road_right": 2,
+      "sidestep_right": 104,
+      "sidestep_left": 113
+    },
+    "ON_ROAD|ROAD_C|CAR_FRONT": {
+      "steer_left_med": 204,
+      "steer_right_med": 364,
+      "walk_straight": 8,
+      "steer_right_gentle": 3,
+      "run_straight": 10,
+      "sidestep_left": 9,
+      "sidestep_right": 8,
+      "jump_curb": 1,
+      "steer_left_gentle": 1
+    },
+    "ON_ROAD|ROAD_R|CAR_FRONT": {
+      "steer_right_med": 112,
+      "steer_right_gentle": 2,
+      "steer_left_med": 20,
+      "jump_curb": 1,
+      "run_straight": 2,
+      "sidestep_left": 3,
+      "sidestep_right": 3
+    },
+    "OFF_ROAD|ROAD_R|CAR_FRONT": {
+      "steer_left_med": 14,
+      "steer_right_med": 56,
+      "sidestep_right": 46,
+      "sidestep_left": 16,
+      "run_straight": 5,
+      "walk_straight": 4
+    },
+    "OFF_ROAD|ROAD_C|CAR_FRONT": {
+      "steer_left_med": 5,
+      "steer_right_med": 40,
+      "sidestep_right": 11,
+      "sidestep_left": 8,
+      "jump_curb": 1,
+      "run_straight": 2
+    },
+    "OFF_ROAD|ROAD_L|CAR_FRONT": {
+      "steer_left_med": 57,
+      "steer_right_med": 133,
+      "sidestep_left": 15,
+      "jump_curb": 2,
+      "sidestep_right": 6,
+      "run_straight": 8
+    },
+    "ON_ROAD|ROAD_L|CAR_FRONT": {
+      "steer_left_med": 106,
+      "steer_right_med": 113,
+      "sidestep_left": 3,
+      "sidestep_right": 4,
+      "run_straight": 1,
+      "jump_curb": 1,
+      "steer_left_gentle": 1
+    },
+    "OFF_ROAD|NO_ROAD|CAR_FRONT": {
+      "turn_to_road_right": 2,
+      "jump_curb": 2,
+      "sidestep_right": 38,
+      "sidestep_left": 56,
+      "run_straight": 1
+    },
+    "ON_ROAD|NO_ROAD|CAR_FRONT": {
+      "sidestep_left": 1,
+      "steer_right_med": 3
+    }
+  }
+}

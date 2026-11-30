@@ -1,0 +1,7 @@
+activity,hours_with_data,agent_decisions,verdict
+drive calm,0,0,NOT ENOUGH DATA (needs 3 full hours with 60+ agent decisions each AFTER the last change of reward_matrix.csv)
+drive rogue,0,0,NOT ENOUGH DATA (needs 3 full hours with 60+ agent decisions each AFTER the last change of reward_matrix.csv)
+fight bare hands,2,1360,NOT ENOUGH DATA (needs 3 full hours with 60+ agent decisions each AFTER the last change of reward_matrix.csv)
+find a vehicle,0,0,NOT ENOUGH DATA (needs 3 full hours with 60+ agent decisions each AFTER the last change of reward_matrix.csv)
+mix (agent decides),1,2553,NOT ENOUGH DATA (needs 3 full hours with 60+ agent decisions each AFTER the last change of reward_matrix.csv)
+shoot practice,0,0,NOT ENOUGH DATA (needs 3 full hours with 60+ agent decisions each AFTER the last change of reward_matrix.csv)

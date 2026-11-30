@@ -1,0 +1,40 @@
+# Model weights, checkpoints, ONNX/PyTorch/TTS binaries, and replay/demo data
+*.zip
+*.pt
+*.pth
+*.onnx
+*.bin
+*.dat
+*.npy
+*.npz
+*.pkl
+
+# Root duplicate model/replay folder
+/models/
+
+# Ignore everything inside this_computer/models except small config & summary files
+this_computer/models/*
+!this_computer/models/v2/
+!this_computer/models/rl_checkpoints/
+this_computer/models/v2/*
+!this_computer/models/v2/reward_matrix.csv
+!this_computer/models/v2/constraints.json
+!this_computer/models/v2/custom_rewards.json
+!this_computer/models/v2/hourly_progress.csv
+!this_computer/models/v2/hourly_progress_trend.csv
+this_computer/models/rl_checkpoints/*
+!this_computer/models/rl_checkpoints/reward_matrix.csv
+!this_computer/models/rl_checkpoints/constraints.json
+!this_computer/models/rl_checkpoints/custom_rewards.json
+!this_computer/models/rl_checkpoints/hourly_progress.csv
+!this_computer/models/rl_checkpoints/hourly_progress_trend.csv
+
+# Local secrets / runtime state / caches / temp files
+.env
+this_computer/.env
+.last_game_host
+this_computer/.last_game_host
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.tmp

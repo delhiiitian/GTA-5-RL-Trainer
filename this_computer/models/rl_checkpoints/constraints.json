@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "name": "never shoot police",
+      "kind": "block_fire",
+      "when": {
+        "nearest_cop_dist": [
+          "between",
+          0.0,
+          40.0
+        ]
+      },
+      "scope": [
+        "*"
+      ],
+      "note": "the shot is dropped while a police officer is within 40 m"
+    },
+    {
+      "name": "water: do not drive in, do climb out",
+      "kind": "penalty",
+      "when": {
+        "in_water": [
+          "is",
+          true
+        ],
+        "in_vehicle": [
+          "is",
+          true
+        ]
+      },
+      "rise": -1.0,
+      "fall": 1.0,
+      "scope": [
+        "*"
+      ],
+      "note": "-1 when a vehicle enters water, +1 when it gets out; nothing while in the water, so it is never discouraged from escaping"
+    },
+    {
+      "name": "no demonstration while dead or arrested",
+      "kind": "filter",
+      "when": {
+        "is_dead": [
+          "is",
+          true
+        ]
+      },
+      "scope": [
+        "*"
+      ],
+      "note": "dead / arrested / cut-scene steps are not recorded as demonstrations"
+    },
+    {
+      "name": "no demonstration while arrested",
+      "kind": "filter",
+      "when": {
+        "is_busted": [
+          "is",
+          true
+        ]
+      },
+      "scope": [
+        "*"
+      ]
+    },
+    {
+      "name": "no demonstration during cut-scenes or fades",
+      "kind": "filter",
+      "when": {
+        "x_cutscene": [
+          "is",
+          true
+        ]
+      },
+      "scope": [
+        "*"
+      ]
+    },
+    {
+      "name": "no demonstration while the screen is faded out",
+      "kind": "filter",
+      "when": {
+        "x_faded_out": [
+          "is",
+          true
+        ]
+      },
+      "scope": [
+        "*"
+      ]
+    }
+  ]
+}

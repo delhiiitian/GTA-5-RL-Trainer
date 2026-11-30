@@ -1,0 +1,11 @@
+metric,title,unit,better,buckets,bucket_minutes,first_third,last_third,slope_per_bucket,noise_se,verdict
+shot_accuracy,Shot accuracy (hits / shots fired),%,up,7,5,80.303,75.0,-2.9976,7.9183,FLAT (same as random so far)
+shots_per_min,Shots fired per minute,shots/min,info,12,5,2.118,54.944,6.6356,4.7664,info
+kills_per_hour,Kills per hour,kills/h,up,12,5,16.298,324.594,39.6246,28.7311,FLAT (same as random so far)
+crashes_per_drive_hour,Vehicle crashes per hour of driving,crashes/h,down,5,5,159.092,155.624,13.3452,18.3041,FLAT (same as random so far)
+deaths_per_hour,Deaths per hour,deaths/h,down,12,5,0.0,0.0,-0.1927,0.5043,FLAT (same as random so far)
+avg_speed_kmh,Average driving speed,km/h,up,5,5,28.615,14.648,-3.3058,0.9355,WORSENING
+offroad_share,Time off the road while driving,%,down,5,5,74.372,62.875,0.1139,4.9416,FLAT (same as random so far)
+still_share,Time standing still in a vehicle (stuck / idle),%,down,5,5,25.767,40.029,2.4451,1.8002,FLAT (same as random so far)
+escapes_per_hour,Police escapes per hour,escapes/h,up,12,5,0.0,0.0,0.0,0.0,FLAT (same as random so far)
+reward_per_sec,Reward per second,reward/s,up,12,5,-0.2,-0.105,0.0129,0.0094,FLAT (same as random so far)

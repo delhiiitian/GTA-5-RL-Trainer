@@ -1,0 +1,1 @@
+{"_help": "rules: field (any telemetry field, e.g. hits_head or x_my_query), mode (delta|neg_delta|level|flag), weight, optional tasks, objectives, max_per_step. Hot-reloaded.", "rules": []}
