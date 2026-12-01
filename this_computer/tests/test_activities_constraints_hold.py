@@ -594,3 +594,23 @@ def test_close_melee_only_when_bare_hands_or_pulled_out_of_vehicle() -> None:
         udp.close()
         tel.close()
 
+
+def test_overlay_windows_are_clickthrough_and_excluded_from_capture() -> None:
+    import sys
+    from types import SimpleNamespace
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "game_computer"))
+    from game_connector.activity_menu import WDA_EXCLUDEFROMCAPTURE, _style_overlay_hwnd
+
+    calls: list[tuple] = []
+    u32 = SimpleNamespace(
+        GetParent=lambda wid: 4321,
+        GetWindowLongW=lambda hwnd, idx: 0x0,
+        SetWindowLongW=lambda hwnd, idx, val: calls.append(("style", hwnd, idx, val)),
+        SetWindowDisplayAffinity=lambda hwnd, flag: calls.append(("wda", hwnd, flag)),
+    )
+    assert _style_overlay_hwnd(SimpleNamespace(winfo_id=lambda: 1234), user32=u32) == 4321
+    assert ("style", 4321, -20, 0x80000 | 0x20 | 0x8000000 | 0x80) in calls
+    assert ("wda", 4321, WDA_EXCLUDEFROMCAPTURE) in calls
+
+

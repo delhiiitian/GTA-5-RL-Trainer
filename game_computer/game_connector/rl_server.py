@@ -296,7 +296,7 @@ def appeared_cop(cur: Any, start: Any) -> bool:
 
 
 DEFAULT_COMMAND_PORT = 5557
-SERVER_VERSION = "v5.6-2026-12-01"  # bump when rl_server.py changes; the trainer prints it
+SERVER_VERSION = "v5.8-2026-12-01"  # bump when rl_server.py changes; the trainer prints it
 
 
 class ScriptCommandSender:
@@ -1951,21 +1951,25 @@ class RLBridgeServer:
                             self._last_veh_cam_at = time.monotonic()
                             _send_relative_mouse(dx_veh, dy_veh)
                 speed_now = pre_pkt.speed if (pre_pkt is not None and pre_pkt.in_vehicle) else 0.0
+                _agent_steer = float(action.steering)
                 _agent_throttle = float(throttle_cmd)
-                throttle_cmd = self._gate_reverse(throttle_cmd, pre_pkt)  # reverse ONLY when the car is stuck / blocked
-                if abs(throttle_cmd - _agent_throttle) > 0.05 and not getattr(self, "_assist_exec", None):
-                    self._assist_exec = [float(action.steering), float(throttle_cmd), float(action.handbrake), float(action.fire), -1.0,
+                throttle_cmd = self._gate_reverse(throttle_cmd, pre_pkt)  # reverse ONLY when slow/stuck & blocked ahead
+                steer_drv = _agent_steer
+                if time.monotonic() < getattr(self, "_auto_reverse_until", 0.0) and getattr(self, "_auto_unstick_steer", None) is not None:
+                    steer_drv = float(self._auto_unstick_steer)
+                if (abs(throttle_cmd - _agent_throttle) > 0.05 or abs(steer_drv - _agent_steer) > 0.05) and not getattr(self, "_assist_exec", None):
+                    self._assist_exec = [float(steer_drv), float(throttle_cmd), float(action.handbrake), float(action.fire), -1.0,
                                          float(output_from_hold(float(getattr(action, "hold_sec", 0.4))))]  # the replay stores the key that was REALLY pressed
 
                 # the handbrake (space) is for a TIGHT TURN AT SPEED only (a drift / hairpin): fast enough and steering hard. Anywhere else it
                 # just kills the speed, so the press never reaches the game.
-                use_handbrake = (action.handbrake > 0.5) and (speed_now * 3.6 >= HANDBRAKE_MIN_KMH) and (abs(float(action.steering)) >= HANDBRAKE_MIN_STEER)
+                use_handbrake = (action.handbrake > 0.5) and (speed_now * 3.6 >= HANDBRAKE_MIN_KMH) and (abs(float(steer_drv)) >= HANDBRAKE_MIN_STEER)
                 if action.jump and first:
                     trigger = getattr(self.actuator, "trigger_jump", None)
                     if callable(trigger):
                         trigger()
                 self.actuator.apply_step(
-                    action.steering, throttle_cmd, self.step_tick_sec, handbrake=use_handbrake
+                    steer_drv, throttle_cmd, self.step_tick_sec, handbrake=use_handbrake
                 )
 
         ticks = 1
@@ -2204,43 +2208,77 @@ class RLBridgeServer:
             self._last_swing_at = now
 
     def _gate_reverse(self, throttle: float, pkt: Any, update: bool = True) -> float:
-        """Driving rule: always move forward. A negative throttle (S key: brake / reverse) only does something when the car is
-        STUCK or BLOCKED (nearly stopped for a second, or still inside a reverse manoeuvre started that way); otherwise it is
-        treated as 'coast' (0). `--allow-reverse` switches the rule off."""
+        """Driving rule: above ~5.4 km/h (1.5 m/s) drive forward unless braking for traffic/obstacles ahead. Reversing is ONLY for
+        low speeds (<= 1.5 m/s, ~3-6 km/h) when genuinely stuck & blocked in front. When stuck from the back (open front >= 6 m),
+        recovers FORWARD with left/right wheel cut instead of reversing into the rear obstacle. `--allow-reverse` switches this off."""
         if self.allow_reverse or pkt is None or not getattr(pkt, "in_vehicle", False):
             return throttle
         now = time.monotonic()
+        raw_t = pkt.to_raw() if hasattr(pkt, "to_raw") else {}
+        cf_v = raw_t.get("clear_front")
+        cf = float(cf_v) if cf_v is not None else None
         if now < getattr(self, "_auto_reverse_until", 0.0):
-            return -0.8  # an automatic unstick reverse always runs its full time, even when the agent holds W or the car already rolls backwards
-        slow = float(pkt.speed) < 1.0
+            un_thr = float(getattr(self, "_auto_unstick_throttle", -0.8))
+            if update and un_thr < 0.0 and cf is not None and cf >= 6.0:
+                un_thr = 0.8
+                self._auto_unstick_throttle = 0.8
+            return un_thr  # active recovery manoeuvre finishes cleanly even while speed crosses 1.5 m/s
+        slow = float(pkt.speed) < 1.5  # <= 5.4 km/h (~3-6 km/h low-speed window where reversing / unstick applies)
         if update:
             if slow:
                 if getattr(self, "_veh_slow_since", None) is None:
                     self._veh_slow_since = now
             else:
                 self._veh_slow_since = None
+                self._auto_unstick_steer = None
         since = getattr(self, "_veh_slow_since", None)
         stuck = slow and since is not None and (now - since) >= 1.0
-        offroad = not bool(getattr(pkt, "on_road", True))
-        # an agent that does not think of the S key would sit there for ever: after AUTO_UNSTICK_SEC of being stuck (not in a queue / not hiding
-        # from the police) the server reverses by itself for a few seconds, steering as the agent steers
-        raw_t = pkt.to_raw() if hasattr(pkt, "to_raw") else {}
+        # an agent stuck against a wall would sit forever: after AUTO_UNSTICK_SEC recover with forward/reverse + left/right wheel cut
         traffic = float(raw_t.get("traffic_ahead_dist") if raw_t.get("traffic_ahead_dist") is not None else -1.0)
         if (slow and since is not None and (now - since) >= AUTO_UNSTICK_SEC and throttle > -0.1 and not (0.0 <= traffic < 8.0)
                 and not getattr(pkt, "stars_flashing", False)):
+            cyc = int(getattr(self, "_unstick_cycle", 0))
+            _fw = raw_t.get("veh_fwd_speed")
+            fwd_now = float(pkt.speed if _fw is None else _fw)
+            go_fwd = (cf is not None and cf >= 6.0) or (fwd_now < -0.2) or (cyc % 2 == 1)
+            cl_v, cr_v = raw_t.get("clear_left"), raw_t.get("clear_right")
+            if cl_v is not None and cr_v is not None and abs(float(cr_v) - float(cl_v)) > 1.5:
+                steer_unstick = 0.85 if float(cr_v) >= float(cl_v) else -0.85
+            else:
+                steer_unstick = -0.85 if (cyc % 2) else 0.85
+            thr_unstick = 0.8 if go_fwd else -0.8
             if update:
-                self._reverse_until = now + 2.5
-                self._auto_reverse_until = now + 2.5
-            return -0.8
+                self._reverse_until = 0.0 if go_fwd else (now + 1.5)
+                self._auto_reverse_until = now + 2.0
+                self._auto_unstick_throttle = thr_unstick
+                self._auto_unstick_steer = steer_unstick
+                self._unstick_cycle = cyc + 1
+            return thr_unstick
         if throttle >= 0.0:
-            return throttle
-        _fw = (pkt.to_raw() if hasattr(pkt, "to_raw") else {}).get("veh_fwd_speed")
-        fwd = float(pkt.speed if _fw is None else _fw)  # an exact 0.0 is a real value (sliding), not "missing"
-        if fwd >= 1.0:
-            return throttle  # rolling forward: S is the BRAKE (it only turns into reverse once the car has stopped)
-        if stuck or (offroad and slow):
             if update:
-                self._reverse_until = now + 3.0  # finish the manoeuvre even though the car starts to move backwards
+                self._reverse_until = 0.0
+                self._auto_unstick_steer = None
+            return throttle
+        _fw = raw_t.get("veh_fwd_speed")
+        fwd = float(pkt.speed if _fw is None else _fw)  # an exact 0.0 is a real value (sliding), not "missing"
+        if fwd > 1.5:  # > 5.4 km/h: play forward on open road; allow S only for braking when traffic/obstacle is ahead
+            if update:
+                self._reverse_until = 0.0
+            obstacle_ahead = (0.0 <= traffic < 12.0) or (cf is not None and cf < 12.0)
+            if cf is not None and not obstacle_ahead:
+                return 0.25
+            return throttle
+        if fwd < -0.2 and slow and cf is not None and cf >= 6.0:
+            if update:
+                self._reverse_until = 0.0
+            return 0.5  # pinned/stuck from behind while front is open -> move forward, don't keep reversing
+        if stuck:
+            if cf is not None and cf >= 6.0:
+                if update:
+                    self._reverse_until = 0.0
+                return 0.5  # clear ahead -> move forward instead of backing up
+            if update:
+                self._reverse_until = now + 1.5  # short manoeuvre to back away from front obstacle
             return throttle
         if now < getattr(self, "_reverse_until", 0.0):
             return throttle

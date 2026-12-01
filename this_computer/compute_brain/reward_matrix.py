@@ -276,8 +276,8 @@ DEFAULT_COLUMNS: dict[str, dict[str, float]] = {
         "boarded_fast": 0.5,
         "shots_no_target": -0.3,
         "speed_kmh": 0.2, "ped_speed": 0.1, "road_centre": 0.1, "lane_align": 0.05, "off_road": -0.1, "crash": -0.3, "vehicle_damage": -0.5,
-        "new_zone": 1.0, "idle_time": -0.1, "stuck_time": -0.15, "hit_events": 0.1, "peds_hit": -0.1, "shots_missed": -0.3, "swings_missed": -0.5, "veh_hit_events": 0.3, "veh_damage_dealt": 0.1, "gun_drawn": 0.01, "swings_on_target": 0.3,
-        "reverse_free": -0.2, "crash_chain": -0.1, "dry_time": -0.05,
+        "new_zone": 1.0, "idle_time": -0.1, "stuck_time": -0.15, "hit_events": 0.1, "peds_hit": -0.1, "shots_missed": -0.3, "swings_missed": -0.5, "veh_hit_events": 0.08, "veh_damage_dealt": 0.05, "gun_drawn": 0.01, "swings_on_target": 0.3,
+        "reverse_free": -0.3, "reversing": -0.3, "crash_chain": -0.1, "dry_time": -0.05,
         "clean_drive": 0.1, "fast_kmh": 0.15, "slow_time": -0.1,
         "stunt_air": 0.3, "stunt_landed": 0.5,
     },
@@ -289,7 +289,7 @@ DEFAULT_COLUMNS: dict[str, dict[str, float]] = {
         "speed_kmh": 0.5, "road_centre": 0.5, "lane_align": 0.2, "on_road": 0.1, "off_road": -0.5, "offroad_time": -0.1,
         "crash": -0.5, "vehicle_damage": -1.0, "engine_damage": -0.5, "veh_drift": -0.1, "veh_in_air": -0.2, "veh_on_all_wheels": 0.05,
         "tailgating": -0.2, "ped_ahead": -0.05, "traffic_close": -0.1,
-        "stuck_time": -0.2, "reversing": -0.05, "veh_time": 0.05,
+        "stuck_time": -0.2, "reversing": -0.3, "veh_time": 0.05,
         "peds_hit": -1.0, "kills": -2.0, "vehs_hit": -0.5, "hit_events": -0.5, "veh_hit_events": -0.3, "shots_missed": -0.1, "swings_missed": -0.1,
         "enter_vehicle": 0.5, "exit_early": -0.5, "reverse_free": -0.4, "crash_chain": -0.2,
         "clean_drive": 0.3, "fast_kmh": 0.3, "slow_time": -0.3,
@@ -303,7 +303,7 @@ DEFAULT_COLUMNS: dict[str, dict[str, float]] = {
         "peds_hit": 0.5, "kills": 1.0, "hit_events": 0.3, "vehs_hit": 0.2, "damage_dealt": 0.3, "veh_hit_events": 0.3,
         "crash": -0.2, "vehicle_damage": -0.5, "engine_damage": -0.3,
         "stuck_time": -0.2, "wanted_stars": -0.2, "wanted_time": -0.1, "cops_hit": 0.4, "cops_killed": 1.5,  # rogue fights the police
-        "enter_vehicle": 0.5, "exit_early": -0.5, "reverse_free": -0.2, "crash_chain": -0.05, "dry_time": -0.05,
+        "enter_vehicle": 0.5, "exit_early": -0.5, "reversing": -0.2, "reverse_free": -0.2, "crash_chain": -0.05, "dry_time": -0.05,
         "clean_drive": 0.1, "fast_kmh": 0.3, "slow_time": -0.2,
     },
     # RUN AND EXPLORE (foot): move, keep running, discover districts; standing still is negative
@@ -320,13 +320,13 @@ DEFAULT_COLUMNS: dict[str, dict[str, float]] = {
         "hits_head": 1.0, "hits_neck": 0.7, "hits_torso": 0.3, "hits_arms": 0.1, "hits_legs": 0.1, "headshot_kills": 1.0,
         "is_free_aiming": 0.03, "gun_drawn": 0.02, "nearest_ped_close": 0.05, "ped_speed": 0.025, "no_hit_time": -0.05, "idle_time": -0.05, "camp_time": 0.0,
         "wanted_stars": 0.0, "wanted_time": 0.0,  # hitting people brings the police: that must not cancel the reward for hitting them
-        "veh_hit_events": 0.3, "veh_damage_dealt": 0.3, "shots_missed": -0.25,  # a shot into a wall costs (and more with every miss in a row), a shot into a person / car pays
+        "veh_hit_events": 0.1, "veh_damage_dealt": 0.08, "shots_missed": -0.25,  # shooting vehicles pays much less than people; shots into walls cost
         "swings_missed": -0.25,
     },
     # FIGHT BARE HANDS: close, hit, do not use a gun
     "fight_bare_hands": {
         "hit_events": 0.6, "damage_dealt": 0.5, "kills": 1.0, "peds_hit": 0.2, "hits_head": 0.5, "hits_torso": 0.2, "shots_missed": -0.3,
-        "swings_missed": -0.25, "swings_on_target": 0.2, "veh_hit_events": 0.2,  # a swing into the air costs (more with every miss in a row), a swing that lands pays
+        "swings_missed": -0.25, "swings_on_target": 0.2, "veh_hit_events": 0.05,  # a swing into the air costs (more with every miss in a row), a swing that lands pays
         "nearest_ped_close": 0.05, "is_armed": -0.2, "is_shooting": -0.3, "no_hit_time": -0.05, "idle_time": -0.05, "camp_time": 0.0,
     },
     # JUMP AND SURVIVE: jump obstacles, do not get hurt, keep moving
@@ -351,10 +351,10 @@ DEFAULT_COLUMNS: dict[str, dict[str, float]] = {
         "wanted_stars": 0.0, "stars_gained": 1.5, "wanted_time": 0.0, "stars_flashing": -0.1,
         "cops_hit": 1.5, "cops_killed": 3.0,
         "hit_events": 0.6, "peds_hit": 0.3, "kills": 1.5, "damage_dealt": 0.5, "headshot_hits": 0.8, "headshot_kills": 1.2,
-        "veh_hit_events": 0.5, "veh_damage_dealt": 0.4, "is_free_aiming": 0.03, "gun_drawn": 0.03, "swings_on_target": 0.3,
+        "veh_hit_events": 0.1, "veh_damage_dealt": 0.08, "is_free_aiming": 0.03, "gun_drawn": 0.03, "swings_on_target": 0.3,
         "shots_missed": -0.25, "shots_no_target": -0.3, "swings_missed": -0.5,
         "speed_kmh": 0.25, "ped_speed": 0.05, "in_police_vehicle": 0.2, "stuck_time": -0.15, "idle_time": -0.1, "camp_time": 0.0,
-        "crash": -0.15, "vehicle_damage": -0.3, "dry_time": -0.05,
+        "crash": -0.15, "vehicle_damage": -0.3, "reversing": -0.25, "reverse_free": -0.25, "dry_time": -0.05,
     },
 }
 # the activities of activities.json that exist by default and the profile (column) each one uses
@@ -551,8 +551,11 @@ class RewardMatrix:
 
         veh = bool(g("in_vehicle", 1.0))
         speed = g("speed")
-        if veh and (speed < 3.0 or cur.get("on_road") == 0.0):
-            cur["heading_diff"] = None  # lane alignment only counts while driving on a road: a parked / crashed / off-road car earned it before
+        fwd_ms = cur.get("speed_fwd") if cur.get("speed_fwd") is not None else speed
+        if veh and (fwd_ms < 2.0 or cur.get("on_road") == 0.0):
+            cur["heading_diff"] = None  # lane alignment counts only while moving FORWARD on a road (never parked, off-road, or reversing)
+        if veh and fwd_ms < -0.2:
+            cur["road_dist"] = None  # reversing on a road must not earn road_centre points
         ped_speed = g("ped_speed", speed)
         wanted = g("wanted_level")
         hiding = wanted > 0 and bool(g("stars_flashing"))

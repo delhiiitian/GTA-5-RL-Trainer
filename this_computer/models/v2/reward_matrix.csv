@@ -32,7 +32,7 @@ is_aircraft,is_aircraft,veh,flag,lin,1,1,in any aircraft,,,,,,,,,,,
 in_police_vehicle,in_police_vehicle,any,flag,lin,1,1,driving a police vehicle,,,,,,,,,-0.2,,0.2
 stuck_time,stuck,veh,duration,lin,5,3,"how long the car has been stuck (nearly stopped, not queueing): grows",,-0.15,-0.2,-0.2,,,,,,,-0.15
 offroad_time,offroad,veh,duration,lin,10,3,how long it has been off the road: grows,,,-0.1,,,,,,,,
-reversing,reversing,veh,flag,lin,1,1,reversing,,,-0.05,,,,,,,,
+reversing,reversing,veh,flag,lin,1,1,reversing,,-0.3,-0.3,-0.2,,,,,,,-0.25
 veh_time,veh,veh,duration,lin,300,2,how long it has stayed in the vehicle (staying in is good in driving activities),,,0.05,,,,,0,,,
 ped_speed,ped_speed,foot,level,lin,8,1.5,"walking / running speed, m/s / 8 (sprint is ~7)",,0.1,,,0.25,0.025,,0.05,0.1,0.15,0.05
 is_sprinting,is_sprinting,foot,flag,lin,1,1,sprinting,,,,,0.1,,,,,,
@@ -126,14 +126,14 @@ script_errors,script_errors,any,info,lin,1,1,in-game script health,,,,,,,,,,,
 script_recoveries,script_recoveries,any,info,lin,1,1,in-game script health,,,,,,,,,,,
 script_uptime_sec,script_uptime_sec,any,info,lin,1,1,in-game script health,,,,,,,,,,,
 script_tick_ms,script_tick_ms,any,info,lin,1,1,in-game script health,,,,,,,,,,,
-veh_hit_events,veh_hit_events,any,up,lin,1,5,every time a vehicle was damaged by your shots / punches,,0.3,-0.3,0.3,,0.3,0.2,,,,0.5
-veh_damage_dealt,veh_damage_dealt,any,up,lin,1000,2,"damage dealt to vehicles (body + engine, fraction of 1000)",,0.1,,,,0.3,,,,,0.4
+veh_hit_events,veh_hit_events,any,up,lin,1,5,every time a vehicle was damaged by your shots / punches,,0.08,-0.3,0.3,,0.1,0.05,,,,0.1
+veh_damage_dealt,veh_damage_dealt,any,up,lin,1000,2,"damage dealt to vehicles (body + engine, fraction of 1000)",,0.05,,,,0.08,,,,,0.08
 shots_missed,shots_missed,any,event,lin,1,20,"shots that hit NOTHING (a wall, the sky): fired, but no person and no vehicle was damaged",,-0.3,-0.1,,-0.4,-0.3,-0.3,-0.3,-0.2,-0.3,-0.25
 shots_on_target,shots_on_target,any,event,lin,1,1,shots that hit a person or a vehicle,,,,,,,,,,,
 swings,swings,any,up,lin,1,5,every melee swing / punch attempted (hit or miss),,,,,,,,,,,
 swings_missed,swings_missed,any,event,lin,1,20,swings / punches that hit NOTHING (air): no person and no vehicle was damaged,,-0.5,-0.1,,-0.6,-0.5,-0.25,-0.4,-0.4,-0.5,-0.5
 swings_on_target,swings_on_target,any,event,lin,1,5,swings / punches that hurt a person or a vehicle,,,,,,,0.2,,,,0.3
-reverse_free,reverse_free,veh,flag,lin,1,1,reversing although the car was NOT stuck (reversing is only for getting out of being stuck / blocked),,-0.2,-0.4,-0.2,,,,,,,
+reverse_free,reverse_free,veh,flag,lin,1,1,reversing although the car was NOT stuck (reversing is only for getting out of being stuck / blocked),,-0.3,-0.4,-0.2,,,,,,,-0.25
 crash_chain,crash_chain,veh,event,lin,1,6,a vehicle impact soon after earlier ones (value = impacts in the last 30 s): repeated damage costs more each time,,-0.1,-0.2,-0.05,,,,,,,
 camp_time,camp,any,duration,lin,60,4,"how long it has stayed inside the same 160 x 160 m square WITHOUT police stars (running in circles): grows, 4 min = 4x",-0.1,,,,,0,0,0,,,0
 dry_time,dry,any,duration,lin,30,4,"how long since the last real success of this activity (a hit, kill, new district, boarding, escape ...): grows",,-0.05,,-0.05,-0.1,,,,,,-0.05

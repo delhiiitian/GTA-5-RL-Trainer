@@ -785,7 +785,7 @@ def main() -> None:
     parser.add_argument("--transport", choices=("tcp", "zmq"), default="tcp")
     parser.add_argument("--algo", choices=("ppo", "sac"), default="sac")
     parser.add_argument("--steps", type=int, default=100)
-    parser.add_argument("--timesteps", type=int, default=25_000)
+    parser.add_argument("--timesteps", type=int, default=1_000_000, help="Total training steps before stopping (default 1,000,000; 0 = run until Ctrl+C in split mode)")
     parser.add_argument("--batch-size", type=int, default=512)
     parser.add_argument("--gradient-steps", type=int, default=4)
     parser.add_argument("--buffer-size", type=int, default=20_000, help="Replay size PER AGENT (Dict obs: ~107 KB/step in RAM)")
@@ -841,6 +841,8 @@ def main() -> None:
     parser.add_argument("--no-telemetry-log", action="store_true",
                         help="Do not keep telemetry_log.csv (every telemetry value per decision, used by matrix_report to calibrate the reward matrix)")
     parser.add_argument("--no-hold", action="store_true", help="Ignore the hold output (every decision is a single tick, the old behaviour)")
+    parser.add_argument("--drive-max-hold", type=float, default=0.20, help="Max seconds per driving decision (default 0.20 -> ~5-8 Hz reaction rate)")
+    parser.add_argument("--foot-max-hold", type=float, default=0.50, help="Max seconds per on-foot decision (default 0.50 -> ~2-5 Hz reaction rate)")
     parser.add_argument(
         "--keep-checkpoints",
         type=int,
@@ -999,6 +1001,8 @@ def main() -> None:
         activities_path=str(save_dir / "activities.json"),
         constraints_path=str(save_dir / "constraints.json"),
         use_hold=not args.no_hold,
+        drive_max_hold_sec=args.drive_max_hold,
+        foot_max_hold_sec=args.foot_max_hold,
         frame_profile=args.frame_profile,
         reward_system=args.reward_system,
         matrix_path=str(save_dir / "reward_matrix.csv") if args.reward_system == "matrix" else None,

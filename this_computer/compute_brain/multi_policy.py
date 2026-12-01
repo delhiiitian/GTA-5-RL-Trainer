@@ -846,7 +846,7 @@ def train_multi(
     t = 0
     last_skip_reason = ""
     try:
-        while t < total_timesteps:
+        while total_timesteps <= 0 or t < total_timesteps:
             t += 1
             ag = get_agent(mode)
             action = ag.act(obs, env.action_space)

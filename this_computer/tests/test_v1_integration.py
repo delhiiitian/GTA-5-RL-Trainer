@@ -30,14 +30,23 @@ def test_the_activity_chosen_on_the_game_pc_drives_task_objective_and_observatio
 
 
 def test_hold_output_becomes_seconds_with_the_activity_cap(tmp_path: Path) -> None:
-    env = RemoteGTAVEnv(host="127.0.0.1", port=1)
+    # Default high-FPS caps keep driving responsive (~5-8 Hz) and foot responsive (~2-5 Hz)
+    fast = RemoteGTAVEnv(host="127.0.0.1", port=1)
+    fast._activity_id = 0
+    fast._last_raw = {"in_vehicle": True}
+    assert abs(fast._hold_seconds(1.0) - 0.20) < 1e-6
+    fast._last_raw = {"in_vehicle": False}
+    assert abs(fast._hold_seconds(1.0) - 0.50) < 1e-6
+
+    # Custom higher caps still honour each activity's max_hold_sec
+    env = RemoteGTAVEnv(host="127.0.0.1", port=1, drive_max_hold_sec=2.0, foot_max_hold_sec=4.0)
     env._activity_id = 4  # shoot practice: max hold 1.5 s
     env._last_raw = {"in_vehicle": False}
     assert env._hold_seconds(1.0) == 1.5 and abs(env._hold_seconds(-1.0) - 0.1) < 1e-6
     env._activity_id = 0
     assert env._hold_seconds(1.0) == 4.0
     env._last_raw = {"in_vehicle": True}
-    assert env._hold_seconds(1.0) == 2.0  # in a car never longer than 2 s
+    assert env._hold_seconds(1.0) == 2.0
 
 
 def test_old_demonstrations_are_padded_to_the_new_layout(tmp_path: Path) -> None:

@@ -1,11 +1,11 @@
 metric,title,unit,better,buckets,bucket_minutes,first_third,last_third,slope_per_bucket,noise_se,verdict
-shot_accuracy,Shot accuracy (hits / shots fired),%,up,6,240,12.218,77.395,12.9005,8.6794,FLAT (same as random so far)
-shots_per_min,Shots fired per minute,shots/min,info,6,240,21.464,25.379,1.2886,5.4035,info
-kills_per_hour,Kills per hour,kills/h,up,6,240,5.187,94.265,24.402,13.5786,FLAT (same as random so far)
-crashes_per_drive_hour,Vehicle crashes per hour of driving,crashes/h,down,5,240,225.017,415.415,51.2551,15.7797,WORSENING
-deaths_per_hour,Deaths per hour,deaths/h,down,6,240,7.098,1.211,-0.9738,1.5528,FLAT (same as random so far)
-avg_speed_kmh,Average driving speed,km/h,up,5,240,16.638,5.971,-2.7055,0.4806,WORSENING
-offroad_share,Time off the road while driving,%,down,5,240,70.249,43.164,-5.4583,2.0934,IMPROVING
-still_share,Time standing still in a vehicle (stuck / idle),%,down,5,240,38.224,57.924,4.8214,0.4847,WORSENING
-escapes_per_hour,Police escapes per hour,escapes/h,up,6,240,8.872,1.392,-1.0702,1.7982,FLAT (same as random so far)
-reward_per_sec,Reward per second,reward/s,up,6,240,-0.37,-0.284,0.0172,0.0179,FLAT (same as random so far)
+shot_accuracy,Shot accuracy (hits / shots fired),%,up,6,240,12.218,75.302,12.3025,8.9391,FLAT (same as random so far)
+shots_per_min,Shots fired per minute,shots/min,info,6,240,21.464,24.25,0.966,5.229,info
+kills_per_hour,Kills per hour,kills/h,up,6,240,5.187,89.705,23.0989,12.8567,FLAT (same as random so far)
+crashes_per_drive_hour,Vehicle crashes per hour of driving,crashes/h,down,5,240,225.017,424.065,52.9851,15.2746,WORSENING
+deaths_per_hour,Deaths per hour,deaths/h,down,6,240,7.098,1.994,-0.7501,1.5163,FLAT (same as random so far)
+avg_speed_kmh,Average driving speed,km/h,up,5,240,16.638,7.798,-2.3401,0.4155,WORSENING
+offroad_share,Time off the road while driving,%,down,5,240,70.249,40.098,-6.0716,2.3647,IMPROVING
+still_share,Time standing still in a vehicle (stuck / idle),%,down,5,240,38.224,52.589,3.7545,0.9731,WORSENING
+escapes_per_hour,Police escapes per hour,escapes/h,up,6,240,8.872,2.085,-0.8721,1.778,FLAT (same as random so far)
+reward_per_sec,Reward per second,reward/s,up,6,240,-0.37,-0.254,0.0256,0.0167,FLAT (same as random so far)

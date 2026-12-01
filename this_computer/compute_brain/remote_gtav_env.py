@@ -179,6 +179,8 @@ class RemoteGTAVEnv(gym.Env):
         coach_share: float = 0.0,
         shoot_drill: bool = False,
         focus: str = "",
+        drive_max_hold_sec: float = 0.20,
+        foot_max_hold_sec: float = 0.50,
     ) -> None:
         super().__init__()
         self.host = host
@@ -229,6 +231,8 @@ class RemoteGTAVEnv(gym.Env):
         self.stats_tx: Optional[StatsBroadcaster] = StatsBroadcaster(stats_port) if stats_port else None  # live HUD on the Game PC
         self.stats_extra: dict[str, Any] = {}  # filled by the training loop: agent, steps, updates, losses
         self.use_hold = bool(use_hold)  # the 6th action output = how long the Game PC keeps the keys down (with interrupts)
+        self.drive_max_hold_sec = max(0.05, float(drive_max_hold_sec))
+        self.foot_max_hold_sec = max(0.05, float(foot_max_hold_sec))
         self.registry = ActivityRegistry(activities_path)
         self.constraints = ConstraintSet(Path(constraints_path) if constraints_path else None)
         self._activity_id = 0
@@ -587,7 +591,9 @@ class RemoteGTAVEnv(gym.Env):
         act = self.registry.get(self._activity_id)
         cap = float(act.max_hold_sec) if act is not None else 4.0
         if bool((self._last_raw or {}).get("in_vehicle", False)):
-            cap = min(cap, 2.0)  # in a car even a free activity never holds longer than 2 s without looking again
+            cap = min(cap, self.drive_max_hold_sec)  # in a car cap low (~0.20 s -> 5-8 Hz) for high-speed steering reaction
+        else:
+            cap = min(cap, self.foot_max_hold_sec)   # on foot cap (~0.50 s -> 2-5 Hz) so crosshair aim stays responsive
         return hold_from_output(hold_out, cap)
 
     def _sync_activity(self, info: dict[str, Any]) -> None:

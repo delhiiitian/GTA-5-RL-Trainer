@@ -27,6 +27,20 @@ NUMPAD = {f"num{i}": 0x60 + i for i in range(10)}
 NUM_ADD, NUM_SUB = 0x6B, 0x6D
 VK_F10 = 0x79
 PAGE = 9
+WDA_EXCLUDEFROMCAPTURE = 0x11  # visible on the user's monitor, invisible to dxcam/mss screen capture
+
+
+def _style_overlay_hwnd(widget: Any, user32: Any = None) -> int:
+    """Make a Tk overlay click-through, non-focusing, and hidden from screen capture (WDA_EXCLUDEFROMCAPTURE)."""
+    try:
+        u32 = user32 if user32 is not None else ctypes.windll.user32
+        hwnd = int(u32.GetParent(widget.winfo_id()) or widget.winfo_id())
+        ex = int(u32.GetWindowLongW(hwnd, -20))
+        u32.SetWindowLongW(hwnd, -20, ex | 0x80000 | 0x20 | 0x8000000 | 0x80)
+        u32.SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE)
+        return hwnd
+    except Exception:
+        return 0
 
 
 class ActivityOverlay:
@@ -70,12 +84,7 @@ class ActivityOverlay:
             label.pack(padx=10, pady=6)
             root.geometry("+16+16")
             root.update_idletasks()
-            try:  # click-through and never take focus away from the game
-                hwnd = ctypes.windll.user32.GetParent(root.winfo_id()) or root.winfo_id()
-                ex = ctypes.windll.user32.GetWindowLongW(hwnd, -20)
-                ctypes.windll.user32.SetWindowLongW(hwnd, -20, ex | 0x80000 | 0x20 | 0x8000000 | 0x80)
-            except Exception:
-                pass
+            _style_overlay_hwnd(root)
             last = None
 
             def tick() -> None:
@@ -87,6 +96,7 @@ class ActivityOverlay:
                     if text:
                         label.config(text=text)
                         root.deiconify()
+                        _style_overlay_hwnd(root)
                     else:
                         root.withdraw()
                 root.after(120, tick)
@@ -113,12 +123,7 @@ class ActivityOverlay:
                 except Exception:
                     screen_w = root.winfo_screenwidth()
                 hud.geometry(f"+{max(0, screen_w - hud.winfo_width() - 8)}+8")
-                try:
-                    hwnd2 = ctypes.windll.user32.GetParent(hud.winfo_id()) or hud.winfo_id()
-                    ex2 = ctypes.windll.user32.GetWindowLongW(hwnd2, -20)
-                    ctypes.windll.user32.SetWindowLongW(hwnd2, -20, ex2 | 0x80000 | 0x20 | 0x8000000 | 0x80)
-                except Exception:
-                    pass
+                _style_overlay_hwnd(hud)
                 state = {"last": None}
                 hud.after(300, lambda: state.update(last=None))
 

@@ -190,8 +190,8 @@ def test_shooting_at_nothing_is_a_penalty_and_hitting_a_person_or_a_vehicle_is_a
     ped = _shoot_run("shoot_practice", [{"shots_fired": 1, "hit_events": 1}])[0]  # a shot that hurt a person
     assert "shots_missed" not in ped[1] and ped[1]["hit_events"] > 0 and ped[0] > 0.3
     car = _shoot_run("shoot_practice", [{"shots_fired": 1, "veh_hit_events": 1, "veh_damage_dealt": 300}])[0]  # a shot that damaged a car
-    assert "shots_missed" not in car[1] and car[1]["veh_hit_events"] == pytest.approx(0.3) and car[1]["veh_damage_dealt"] == pytest.approx(0.09)
-    assert car[0] > 0 and ped[0] > miss[0] and car[0] > miss[0]
+    assert "shots_missed" not in car[1] and car[1]["veh_hit_events"] == pytest.approx(0.1) and car[1]["veh_damage_dealt"] == pytest.approx(0.024)
+    assert car[0] > 0 and ped[0] > car[0] > miss[0]
     # three shots, only one lands: two are charged
     mixed = _shoot_run("shoot_practice", [{"shots_fired": 3, "hit_events": 1}])[0]
     assert mixed[1]["shots_missed"] == pytest.approx(-0.25 * (1.0 + 1.25))  # two misses in a row: 1x then 1.25x
@@ -595,4 +595,21 @@ def test_rogue_agent_rewards_police_stars_fighting_cops_and_gives_points(tmp_pat
         csv.writer(fp).writerows(r[:idx] + r[idx + 1:] for r in rows)
     reloaded = RewardMatrix(csv_path)
     assert "rogue_agent" in reloaded.columns and reloaded.weights_for("rogue_agent")["stars_gained"] > 0
+
+    # Vehicle shooting damage must pay clearly LESS than hitting peds or police
+    base_hit = {**FOOT, "cops_hit": 0, "veh_hit_events": 0, "veh_damage_dealt": 0.0, "damage_dealt": 0.0}
+    m.reset()
+    m.evaluate(base_hit, "rogue_agent", 1.0)
+    r_veh, _ = m.evaluate({**base_hit, "veh_hit_events": 1, "veh_damage_dealt": 200.0}, "rogue_agent", 1.0)
+    m.reset()
+    m.evaluate(base_hit, "rogue_agent", 1.0)
+    r_ped, _ = m.evaluate({**base_hit, "hit_events": 1, "peds_hit": 1, "damage_dealt": 50.0}, "rogue_agent", 1.0)
+    m.reset()
+    m.evaluate(base_hit, "rogue_agent", 1.0)
+    r_cop, _ = m.evaluate({**base_hit, "cops_hit": 1, "hit_events": 1, "damage_dealt": 50.0}, "rogue_agent", 1.0)
+    assert r_cop > r_ped > r_veh > 0.0
+    for col in ("shoot_practice", "rogue_agent"):
+        w = m.weights_for(col)
+        assert w["veh_hit_events"] < w["hit_events"] and w["veh_damage_dealt"] < w["damage_dealt"]
+
 

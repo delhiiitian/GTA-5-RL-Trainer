@@ -152,6 +152,38 @@ def test_auto_unstick_reverse_runs_its_full_time_and_zero_fwd_speed_is_real() ->
     assert RLBridgeServer._gate_reverse(srv, -0.7, pk2, update=False) == 0.0  # sliding sideways (fwd = 0.0 exactly): not "rolling forward"
 
 
+def test_gate_reverse_requires_genuine_stuck_and_reversing_earns_no_lane_or_road_points() -> None:
+    import time
+    from compute_brain.reward_matrix import RewardMatrix
+
+    sys.path.insert(0, str(ROOT / "game_computer"))
+    from game_connector.rl_server import RLBridgeServer
+
+    srv = SimpleNamespace(allow_reverse=False, _veh_slow_since=None, _reverse_until=0.0, _auto_reverse_until=0.0)
+    off_slow = SimpleNamespace(in_vehicle=True, speed=0.5, on_road=False, stars_flashing=False, to_raw=lambda: {"veh_fwd_speed": 0.4})
+    # First brief slow off-road dip (< 1.0s) must coast (0.0), not immediately unlock 3s of reversing
+    assert RLBridgeServer._gate_reverse(srv, -0.6, off_slow, update=True) == 0.0
+    assert srv._reverse_until == 0.0
+
+    # Once genuinely slow for >= 1.0s, reversing unlocks; pressing W or rolling forward cancels it at once
+    srv._veh_slow_since = time.monotonic() - 1.2
+    assert RLBridgeServer._gate_reverse(srv, -0.6, off_slow, update=True) == -0.6
+    assert srv._reverse_until > 0.0
+    assert RLBridgeServer._gate_reverse(srv, 0.5, off_slow, update=True) == 0.5
+    assert srv._reverse_until == 0.0
+
+    # Reversing down a road must NOT earn lane_align or road_centre, and mix must penalise reversing
+    m = RewardMatrix(None)
+    fwd = {"in_vehicle": True, "speed": 9.0, "veh_fwd_speed": 9.0, "on_road": True, "road_dist": 0.5, "heading_diff": 2.0, "pos_x": 0.0, "pos_y": 0.0}
+    m.evaluate(fwd, "mix", 1.0)
+    _, parts_fwd = m.evaluate(fwd, "mix", 1.0)
+    assert parts_fwd["lane_align"] > 0.0 and parts_fwd["road_centre"] > 0.0
+    for _ in range(7):  # >6s after any stuck state -> unprovoked reversing
+        rev = {**fwd, "veh_fwd_speed": -4.0}
+        r_rev, parts_rev = m.evaluate(rev, "mix", 1.0)
+    assert "lane_align" not in parts_rev and "road_centre" not in parts_rev and parts_rev["reversing"] < 0.0 and r_rev < 0.0
+
+
 def test_clean_demos_drops_vehicle_steps(tmp_path: Path) -> None:
     from compute_brain.clean_demos import clean
 
@@ -462,4 +494,52 @@ def test_train_on_demos_all_modes_trains_each_agent_and_skips_insufficient(tmp_p
     assert list(tmp_path.glob("gtav_sac_driving_latest.before_bc_*.zip"))
     assert list(tmp_path.glob("gtav_sac_shoot_latest.before_bc_*.zip"))
     assert not list(tmp_path.glob("gtav_sac_fight_latest.before_bc_*.zip"))
+
+
+def test_long_training_default_timesteps_is_million() -> None:
+    import inspect
+    import compute_brain.train_rl as tr
+    import compute_brain.multi_policy as mp
+
+    assert "1_000_000" in inspect.getsource(tr.main)
+    assert "total_timesteps <= 0" in inspect.getsource(mp.train_multi)
+
+
+def test_stuck_from_back_goes_forward_with_steer_and_above_6kmh_plays_forward() -> None:
+    import time
+    from compute_brain.coach import DrivingCoach
+
+    sys.path.insert(0, str(ROOT / "game_computer"))
+    from game_connector.rl_server import RLBridgeServer
+
+    srv = SimpleNamespace(allow_reverse=False, _veh_slow_since=None, _reverse_until=0.0, _auto_reverse_until=0.0, _unstick_cycle=0, _auto_unstick_steer=None)
+
+    # Above ~5.4 km/h (>1.5 m/s) on an open road: negative throttle plays forward instead of braking/reversing
+    open_fast = SimpleNamespace(in_vehicle=True, speed=3.0, on_road=True, stars_flashing=False,
+                                to_raw=lambda: {"veh_fwd_speed": 3.0, "clear_front": 25.0, "traffic_ahead_dist": -1.0})
+    assert RLBridgeServer._gate_reverse(srv, -0.7, open_fast, update=True) > 0.0
+
+    # Stuck from the back (open front >= 6 m, clear_right > clear_left): auto-unstick moves FORWARD + steers right
+    srv._veh_slow_since = time.monotonic() - 2.5
+    back_stuck = SimpleNamespace(in_vehicle=True, speed=0.2, on_road=True, stars_flashing=False,
+                                 to_raw=lambda: {"veh_fwd_speed": 0.1, "clear_front": 20.0, "clear_left": 2.0, "clear_right": 15.0, "traffic_ahead_dist": -1.0})
+    assert RLBridgeServer._gate_reverse(srv, 0.0, back_stuck, update=True) > 0.5
+    assert srv._auto_unstick_steer > 0.5
+
+    # Blocked in front (< 6 m): first unstick backs out briefly with wheel cut, second alternates forward
+    srv2 = SimpleNamespace(allow_reverse=False, _veh_slow_since=time.monotonic() - 2.5, _reverse_until=0.0, _auto_reverse_until=0.0, _unstick_cycle=0, _auto_unstick_steer=None)
+    front_stuck = SimpleNamespace(in_vehicle=True, speed=0.2, on_road=True, stars_flashing=False,
+                                  to_raw=lambda: {"veh_fwd_speed": 0.1, "clear_front": 2.0, "clear_left": 18.0, "clear_right": 3.0, "traffic_ahead_dist": -1.0})
+    assert RLBridgeServer._gate_reverse(srv2, 0.0, front_stuck, update=True) < -0.5
+    assert srv2._auto_unstick_steer < -0.5
+
+    # DrivingCoach: stuck with open front moves forward + turns toward roomier side (never backs into rear wall)
+    coach = DrivingCoach(share=1.0, seed=1, clock=lambda: 0.0)
+    raw = {"in_vehicle": True, "speed": 0.1, "veh_fwd_speed": 0.1, "on_road": True, "heading_diff": 0.0,
+           "clear_front": 22.0, "clear_left": 2.0, "clear_right": 16.0}
+    for _ in range(4):
+        act = coach._control(raw)
+    assert act[1] > 0.5 and act[0] > 0.5
+
+
 

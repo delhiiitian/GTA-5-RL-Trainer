@@ -47,6 +47,8 @@ class DrivingCoach:
         self._recent: deque = deque(maxlen=SELF_CHECK_WINDOW)
         self._still = 0
         self._reverse_left = 0
+        self._recover_throttle = 0.8
+        self._recover_cycle = 0
         self._last_steer = 0.0
         self._prev_speed = 0.0
         self.decisions = 0
@@ -95,16 +97,21 @@ class DrivingCoach:
             throttle = min(throttle, 0.1 if cf > 5.0 else -0.5)  # braking distance
         if abs(steer) > 0.7 and speed > 11.0:
             throttle = min(throttle, 0.15)  # tight turn: slow down
-        # stuck: nearly standing although it should drive -> reverse for a moment with the wheel turned the other way
+        # stuck: move FORWARD with left/right wheel cut when clear ahead (stuck from back/side), reverse briefly only when front is blocked
         self._still = self._still + 1 if abs(speed) < 0.8 else 0
         blocked = self._prev_speed > 7.0 and speed < 0.4 * self._prev_speed  # it was rolling and suddenly is not: it hit something
         self._prev_speed = speed
         if self._reverse_left <= 0 and (self._still >= 4 or blocked):
-            self._reverse_left, self._still = 5, 0
-            self._last_steer = -steer if abs(steer) > 0.2 else self.rng.choice((-0.8, 0.8))  # back out with the wheel turned, then drive on
+            self._reverse_left, self._still = 4, 0
+            room = _f(raw, "clear_right", 30.0) - _f(raw, "clear_left", 30.0)
+            turn = 0.85 if room > 1.5 else (-0.85 if room < -1.5 else (-0.85 if abs(steer) <= 0.2 and self._recover_cycle % 2 else (0.85 if abs(steer) <= 0.2 else (-steer if cf < 6.0 else steer))))
+            self._last_steer = float(np.clip(turn, -1.0, 1.0))
+            front_open = raw.get("clear_front") is not None and cf >= 6.0
+            self._recover_throttle = 0.8 if (front_open or speed < -0.2 or self._recover_cycle % 2 == 1) else -0.8
+            self._recover_cycle += 1
         if self._reverse_left > 0:
             self._reverse_left -= 1
-            return np.array([self._last_steer, -0.85, -1.0, -1.0, -1.0, HOLD_OUT], dtype=np.float32)
+            return np.array([self._last_steer, self._recover_throttle, -1.0, -1.0, -1.0, HOLD_OUT], dtype=np.float32)
         return np.array([steer, throttle, -1.0, -1.0, -1.0, HOLD_OUT], dtype=np.float32)
 
     def act(self, raw: Optional[dict[str, Any]], activity: str = "") -> Optional[np.ndarray]:

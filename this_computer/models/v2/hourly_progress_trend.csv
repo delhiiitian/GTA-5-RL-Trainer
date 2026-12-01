@@ -1,8 +1,8 @@
-activity,hours_with_data,agent_decisions,verdict,first_third_reward_per_sec,last_third_reward_per_sec,slope_per_hour,noise_se,deaths_first_third,deaths_last_third
-drive calm,0,0,NOT ENOUGH DATA (needs 3 full hours with 60+ agent decisions each AFTER the last change of reward_matrix.csv),,,,,,
-drive rogue,0,0,NOT ENOUGH DATA (needs 3 full hours with 60+ agent decisions each AFTER the last change of reward_matrix.csv),,,,,,
-fight bare hands,0,0,NOT ENOUGH DATA (needs 3 full hours with 60+ agent decisions each AFTER the last change of reward_matrix.csv),,,,,,
-find a vehicle,0,0,NOT ENOUGH DATA (needs 3 full hours with 60+ agent decisions each AFTER the last change of reward_matrix.csv),,,,,,
-mix (agent decides),1,864,NOT ENOUGH DATA (needs 3 full hours with 60+ agent decisions each AFTER the last change of reward_matrix.csv),,,,,,
-rogue agent,3,6806,GETTING WORSE (check reward changes / exploration),-0.0549,-0.1938,-0.0694,0.0223,0.0,0.0
-shoot practice,0,0,NOT ENOUGH DATA (needs 3 full hours with 60+ agent decisions each AFTER the last change of reward_matrix.csv),,,,,,
+activity,hours_with_data,agent_decisions,verdict
+drive calm,0,0,NOT ENOUGH DATA (needs 3 full hours with 60+ agent decisions each AFTER the last change of reward_matrix.csv)
+drive rogue,0,0,NOT ENOUGH DATA (needs 3 full hours with 60+ agent decisions each AFTER the last change of reward_matrix.csv)
+fight bare hands,0,0,NOT ENOUGH DATA (needs 3 full hours with 60+ agent decisions each AFTER the last change of reward_matrix.csv)
+find a vehicle,0,0,NOT ENOUGH DATA (needs 3 full hours with 60+ agent decisions each AFTER the last change of reward_matrix.csv)
+mix (agent decides),1,607,NOT ENOUGH DATA (needs 3 full hours with 60+ agent decisions each AFTER the last change of reward_matrix.csv)
+rogue agent,0,0,NOT ENOUGH DATA (needs 3 full hours with 60+ agent decisions each AFTER the last change of reward_matrix.csv)
+shoot practice,0,0,NOT ENOUGH DATA (needs 3 full hours with 60+ agent decisions each AFTER the last change of reward_matrix.csv)
